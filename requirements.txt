@@ -1,0 +1,6 @@
+numpy
+matplotlib
+pytest
+torch
+# optional, for the OpenSpiel cross-check test:
+# open_spiel
