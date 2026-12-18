@@ -235,3 +235,7 @@ docs/                monograph corrections and references.bib
 - The baseline-opponent set and duplicate-deal arena design were adapted from an independent
   implementation of this project (the game and exact-exploitability code in that version agreed
   with this one to 12 digits).
+
+## Authors
+
+-Designed, implemented, and documented by **Dhulipalla Naga Anirudh** and **Shourya Jhawar**—covering every layer from extensive-form game engines and Best-  Response oracles to PyTorch Deep CFR ablations and formal convergence proofs.
