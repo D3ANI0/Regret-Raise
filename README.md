@@ -2,7 +2,7 @@
 
 **Self-play poker AI, from exact tabular equilibria to neural regret minimization.**
 
-An undergraduate research and engineering project exploring how agents learn mixed strategies in two-player, zero-sum imperfect-information games. BluffNet implements Counterfactual Regret Minimization (CFR), its modern variants, and Deep CFR on Kuhn Poker and Leduc Hold'em, with exact best-response evaluation and a variance-reduced tournament.
+An undergraduate research and engineering project exploring how agents learn mixed strategies in two-player, zero-sum imperfect-information games. Regret & Raise implements Counterfactual Regret Minimization (CFR), its modern variants, and Deep CFR on Kuhn Poker and Leduc Hold'em, with exact best-response evaluation and a variance-reduced tournament.
 
 Developed by **Dhulipalla Naga Anirudh** and **Shourya Jhawar**, second-year undergraduate students at **Plaksha University**.
 
