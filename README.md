@@ -14,7 +14,7 @@ self-play and measures how close they are to a Nash equilibrium using exact
 | 1 | Kuhn Poker, vanilla CFR, exact best response / exploitability | Done |
 | 2 | Leduc Hold'em; CFR+, Linear CFR, DCFR, external-sampling MCCFR | Done |
 | 3 | Deep CFR (advantage + strategy networks, reservoir buffers) | Done |
-| 4 | Duplicate-deal tournament | Done (write-up and demo remain) |
+| 4 | Duplicate-deal tournament | Done |
 
 ## Setup
 
