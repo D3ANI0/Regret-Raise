@@ -238,4 +238,4 @@ docs/                monograph corrections and references.bib
 
 ## Authors
 
--Designed, implemented, and documented by **Dhulipalla Naga Anirudh** and **Shourya Jhawar**—covering every layer from extensive-form game engines and Best-  Response oracles to PyTorch Deep CFR ablations and formal convergence proofs.
+- Designed, implemented, and documented by **Dhulipalla Naga Anirudh** and **Shourya Jhawar**,covering every layer from extensive-form game engines and      Best, Response oracles to PyTorch Deep CFR ablations and formal convergence proofs.
