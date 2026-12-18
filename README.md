@@ -1,4 +1,4 @@
-# BluffNet
+# Regret & Raise
 
 **Self-play poker AI, from exact tabular equilibria to neural regret minimization.**
 
