@@ -292,7 +292,7 @@ This is a research implementation for small benchmarks, not a production poker b
 **Dhulipalla Naga Anirudh** and **Shourya Jhawar**  
 Second-year undergraduate students, Plaksha University
 
-BluffNet was created as an undergraduate project investigating game theory, self-play learning, neural function approximation, and statistically rigorous evaluation of imperfect-information agents.
+Regret & Raise was created as an undergraduate project investigating game theory, self-play learning, neural function approximation, and statistically rigorous evaluation of imperfect-information agents.
 
 ## References
 
