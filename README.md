@@ -23,8 +23,8 @@ These are the recorded experiments in this repository, not claims of performance
 Clone the repository and run commands from its root.
 
 ```bash
-git clone https://github.com/D3ANI0/BluffNet.git
-cd BluffNet
+git clone https://github.com/D3ANI0/Regret-Raise.git
+cd Regret-Raise
 python -m venv .venv
 ```
 
