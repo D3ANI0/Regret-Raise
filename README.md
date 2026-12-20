@@ -26,6 +26,27 @@ These are the recorded experiments in this repository, not claims of performance
 
 The monograph consolidates Weeks 1–4 and the restricted Texas Hold’em extension, including the mathematical framework, solver updates, experimental results, diagnostic limitations, and reproduction instructions.
 
+## Interactive offline demo
+
+**[Offline poker lab (offline-demo/)](offline-demo/)** — the full self-contained browser demo, including the playable table, Leduc coach, and both tournament arenas.
+
+Clone or download the repository, then open `offline-demo/index.html` in a browser. No backend or model-training step is required. For reliable local video playback, you may also serve it with Python:
+
+```bash
+python -m http.server 8000 --directory offline-demo
+```
+
+Open http://localhost:8000 after starting the server.
+
+| Page | What it demonstrates |
+|---|---|
+| [Poker lab](offline-demo/index.html) | Play Kuhn, Leduc and restricted Texas Hold’em against available policies; inspect action distributions after a hand. |
+| [Leduc coach](offline-demo/leduc-coach.html) | Play both seats and compare against learned equilibrium and neural policies. |
+| [Week 4 Leduc arena](offline-demo/arena.html) | Run seeded duplicate-deal tournaments and review archived exact values and confidence intervals. |
+| [Restricted Hold’em arena](offline-demo/holdem-arena.html) | Compare browser benchmark policies and the Week 5 research archive, including CFR, CFR+ and DCFR on 48,000 held-out pairs. |
+
+The browser benchmark policies are distinct from the Week 5 research archive. The archive includes the same recorded tournament JSON as the Python experiments and integrates over policy actions for the held-out deals. Its response scores are feasible-response diagnostics, not certified exploitability. The older [Leduc-only browser demo](demo/index.html) and its JavaScript cross-check remain available in `demo/`.
+
 ## Quick start
 
 Clone the repository and run commands from its root.
@@ -359,7 +380,7 @@ agent = HoldemAgent.load(seed=0)
 print(agent.action_probs(hole=[51, 47], board=[], history=""))
 ```
 
-Card IDs are 0–51 (rank = ID // 4, deuce=0, ace=12; suit = ID % 4). Actions: 0 fold, 1 call/check, 2 raise/bet. Histories use f/c/r/k/b and slash-separated streets. See [the player API](src/holdem_agent.py). The browser demo at [demo/index.html](demo/index.html) is **Leduc**, not the restricted Hold’em game; it includes policy visualization and duplicate deals.
+Card IDs are 0–51 (rank = ID // 4, deuce=0, ace=12; suit = ID % 4). Actions: 0 fold, 1 call/check, 2 raise/bet. Histories use f/c/r/k/b and slash-separated streets. See [the player API](src/holdem_agent.py). The [offline poker lab](offline-demo/index.html) supports restricted Hold’em archive policies; the separate original [demo/index.html](demo/index.html) is Leduc-only.
 
 ### Verification and research scope
 
@@ -379,7 +400,8 @@ Card IDs are 0–51 (rank = ID // 4, deuce=0, ace=12; suit = ID % 4). Actions: 0
 | `src/holdem_cfr.py`, `src/holdem_game.py` | Vector CFR and independent card-level betting engine |
 | `src/holdem_agents.py`, `src/holdem_agent.py` | Baselines, playable policy and JSON export |
 | `src/run_holdem.py`, `src/verify_holdem.py` | Hold’em reproduction and archive verification |
-| `demo/` | Standalone Leduc browser demo and JS cross-check |
+| `demo/` | Original standalone Leduc browser demo and JS cross-check |
+| `offline-demo/` | Complete offline poker lab, coaching and both tournament arenas |
 | `tests/` | Tests across all milestones |
 | `results/` | Archived numerical results, tables, plots and trained policies |
 

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Benchmark restricted Texas Hold’em with small and big blinds, preflop betting and duplicate runouts.">
+  <title>Regret &amp; Raise — Restricted Hold’em Arena</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="table-theme.css">
+  <link rel="stylesheet" href="arena.css">
+</head>
+<body>
+  <div class="shell arena-shell">
+    <header class="topbar">
+      <a class="brand" href="index.html?from=arena"><span class="brand-mark" aria-hidden="true">♠</span><span>REGRET <span class="brand-dim">&amp; RAISE</span></span></a>
+      <nav class="nav" aria-label="Site navigation">
+        <a href="index.html?from=arena#game">Play</a>
+        <a class="active" href="arena.html">Arena</a>
+        <a href="index.html?from=arena#lab">Research lab</a>
+      </nav>
+    </header>
+    <main>
+      <header class="arena-title">
+        <p class="eyebrow">PREFLOP · FLOP · TURN · RIVER</p>
+        <h1>Restricted Hold’em Arena</h1>
+        <p>Compare agents on identical deals with their seats swapped. Start preflop with blinds or select an earlier benchmark.</p>
+      </header>
+      <nav class="arena-modes" aria-label="Arena modes">
+        <a href="arena.html">Week 4 Leduc tournament</a>
+        <a href="holdem-arena.html" aria-current="page">Restricted Hold’em</a>
+        <a href="#archive-arena">Research archive tournament</a>
+      </nav>
+      <div class="arena-layout">
+        <form class="panel arena-form" id="arena-form">
+          <h2>Match setup</h2>
+          <label for="arena-game">Betting rounds</label>
+          <select id="arena-game" name="game">
+            <option value="preflop">Preflop to river · 1/2 blinds</option>
+            <option value="postflop">Flop, turn and river</option>
+            <option value="flop">Original flop-only game</option>
+          </select>
+          <p class="arena-rule" id="arena-rule"></p>
+          <label for="agent-a">Agent A</label>
+          <select id="agent-a" name="agent-a"></select>
+          <label for="agent-b">Agent B</label>
+          <select id="agent-b" name="agent-b"></select>
+          <div class="arena-inputs">
+            <label>Deal pairs<input id="arena-count" type="number" value="10000" min="100" max="20000" required></label>
+            <label>Seed<input id="arena-seed" type="number" value="42" min="0" max="4294967295" required></label>
+          </div>
+          <button class="action-btn primary" id="arena-run" type="submit">Run match</button>
+          <button class="action-btn" id="arena-cancel" type="button" hidden>Cancel</button>
+          <p class="arena-status" id="arena-status" role="status">Ready to run.</p>
+          <progress id="arena-progress" hidden aria-label="Completed duplicate deals"></progress>
+        </form>
+        <div class="arena-report">
+          <section class="panel arena-empty" id="arena-empty">
+            <h2>Match results</h2>
+            <p>Run a match to see the win rate, paired 95% confidence interval, and duplicate-deal audit.</p>
+          </section>
+          <div id="arena-result" hidden>
+            <section class="panel" aria-labelledby="arena-result-title">
+              <h2 id="arena-result-title">Match results</h2>
+              <p class="arena-subtitle" id="arena-matchup"></p>
+              <dl class="arena-metrics">
+                <div><dt>Agent A’s net</dt><dd id="arena-rate"></dd><small>chips per 100 hands</small></div>
+                <div><dt>95% confidence interval</dt><dd id="arena-ci"></dd><small>chips per 100 hands</small></div>
+                <div><dt>Paired variance reduction</dt><dd id="arena-reduction"></dd><small id="arena-reduction-note">relative to independent deals</small></div>
+              </dl>
+              <p id="arena-interpretation"></p>
+              <p class="arena-subtitle" id="arena-seats"></p>
+            </section>
+            <section class="panel" aria-labelledby="arena-audit-title">
+              <div class="arena-audit-head">
+                <div><h2 id="arena-audit-title">Duplicate-deal audit</h2><p class="arena-subtitle">First five deals. The predealt board includes cards a fold may keep hidden.</p></div>
+                <button class="action-btn" id="arena-csv" type="button">Export full CSV</button>
+              </div>
+              <div class="arena-table-wrap" tabindex="0" aria-label="Duplicate-deal results">
+                <table>
+                  <thead><tr><th scope="col">Pair</th><th scope="col">Seat 1</th><th scope="col">Seat 2</th><th scope="col">Predealt board</th><th scope="col">A in Seat 1</th><th scope="col">A in Seat 2</th><th scope="col">Pair mean</th></tr></thead>
+                  <tbody id="arena-deals"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+      <section class="arena-tournament panel" id="archive-arena" aria-labelledby="archive-title">
+        <h2 id="archive-title">Hold’em research archive</h2>
+        <p class="arena-subtitle">Compare the supplied CFR, CFR+ and DCFR policies against each other or against four rule-based opponents on all 48,000 held-out pairs. Each deal swaps the agents across seats. The result averages over policy actions for every pair.</p>
+        <form class="arena-form" id="archive-form">
+          <div class="arena-inputs">
+            <label>Hero <select id="archive-hero"></select></label>
+            <label>Opponent <select id="archive-villain"></select></label>
+          </div>
+          <button class="action-btn primary" id="archive-run" type="submit">Evaluate held-out deals</button>
+          <p class="arena-status" id="archive-status" role="status">Choose two agents to compare.</p>
+          <progress id="archive-progress" aria-label="Held-out pairs evaluated" max="1" hidden></progress>
+        </form>
+        <details open>
+          <summary>16 recorded matchups</summary>
+          <div class="arena-table-wrap" tabindex="0" aria-label="Recorded Hold’em results">
+            <table id="archive-recorded"></table>
+          </div>
+        </details>
+        <details>
+          <summary>Held-out payoff matrix</summary>
+          <p class="arena-subtitle">Each cell is the row agent’s big blinds per 100 hands against the column agent, averaged over seats.</p>
+          <div class="arena-table-wrap" tabindex="0" aria-label="Hold’em payoff matrix"><table id="archive-matrix"></table></div>
+        </details>
+        <details>
+          <summary>Feasible-response diagnostics</summary>
+          <p class="arena-subtitle">These estimates use the archive’s equity buckets. Cross-fit values train a best response on one held-out pool and measure it on the other, in both directions.</p>
+          <div class="arena-table-wrap" tabindex="0" aria-label="Feasible-response diagnostics"><table id="archive-response"></table></div>
+        </details>
+      </section>
+      <section class="arena-method" aria-labelledby="arena-method-title">
+        <h2 id="arena-method-title">Rules and evaluation</h2>
+        <p>In the four-street game the small blind posts one chip and acts first preflop. The big blind posts two chips and can check or raise after a limp. One preflop raise to four chips is allowed. The big blind acts first on the flop, turn and river, with one fixed bet of two, four and four chips respectively. The older modes start at the flop with a one-chip ante. A fold ends the hand, and the best five cards win at showdown.</p>
+        <p>Both legs of each pair keep the same board and hole cards in the same seats. The agents switch seats, and the Arena averages the two payoffs from Agent A’s perspective. The sampled results measure head-to-head performance.</p>
+      </section>
+    </main>
+  </div>
+  <script src="visit.js"></script>
+  <script src="game.js"></script>
+  <script src="holdem.js"></script>
+  <script src="arena.js"></script>
+  <script src="flop-policy.js"></script>
+  <script src="postflop-policy.js"></script>
+  <script src="preflop-policy.js"></script>
+  <script src="arena-ui.js"></script>
+  <script src="holdem-archive-data.js"></script>
+  <script src="holdem-archive.js"></script>
+  <script src="holdem-archive-ui.js"></script>
+</body>
+</html>

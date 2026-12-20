@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Benchmark Regret &amp; Raise poker agents with reproducible duplicate deals, paired confidence intervals and an auditable hand log.">
+  <title>Regret &amp; Raise — Week 4 Arena</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="table-theme.css">
+  <link rel="stylesheet" href="arena.css">
+</head>
+<body>
+  <div class="shell arena-shell">
+    <header class="topbar">
+      <a class="brand" href="index.html?from=arena"><span class="brand-mark" aria-hidden="true">♠</span><span>REGRET <span class="brand-dim">&amp; RAISE</span></span></a>
+      <nav class="nav" aria-label="Site navigation">
+        <a href="index.html?from=arena#game">Play</a>
+        <a class="active" href="arena.html" aria-current="page">Arena</a>
+        <a href="index.html?from=arena#lab">Research lab</a>
+      </nav>
+    </header>
+    <main>
+      <header class="arena-title">
+        <p class="eyebrow">WEEK 4 · DUPLICATE-DEAL EVALUATION</p>
+        <h1>The Arena</h1>
+        <p>Reproduce the Week 4 Leduc tournament with the original Deep CFR checkpoints, CFR+ policy and four baseline bots. Compare sampled results against exact matchup values.</p>
+      </header>
+      <nav class="arena-modes" aria-label="Arena modes">
+        <a href="arena.html" aria-current="page">Week 4 Leduc tournament</a>
+        <a href="holdem-arena.html">Restricted Hold’em</a>
+      </nav>
+      <div class="arena-layout">
+        <form class="panel arena-form" id="arena-form">
+          <h2>Match setup</h2>
+          <p class="arena-rule">Leduc Hold’em · 1-chip ante · seats swap on every deal</p>
+          <label for="arena-preset">Recorded matchup</label>
+          <select id="arena-preset"></select>
+          <label for="agent-a">Hero</label>
+          <select id="agent-a" name="agent-a"></select>
+          <label for="agent-b">Opponent</label>
+          <select id="agent-b" name="agent-b"></select>
+          <div class="arena-inputs">
+            <label>Deal pairs<input id="arena-count" name="count" type="number" inputmode="numeric" value="20000" min="100" max="20000" required></label>
+            <label>Seed<input id="arena-seed" name="seed" type="number" inputmode="numeric" value="1000" min="0" max="4294967295" required></label>
+          </div>
+          <button class="action-btn primary" id="arena-run" type="submit">Run match</button>
+          <button class="action-btn" id="arena-cancel" type="button" hidden>Cancel</button>
+          <p class="arena-status" id="arena-status" role="status">Ready to run.</p>
+          <progress id="arena-progress" hidden aria-label="Completed duplicate deals"></progress>
+        </form>
+        <div class="arena-report">
+          <section class="panel arena-empty" id="arena-empty">
+            <h2>Match results</h2>
+            <p>Run the selected matchup to compare the simulated win rate with its exact value.</p>
+          </section>
+          <div id="arena-result" hidden>
+            <section class="panel" aria-labelledby="arena-result-title">
+              <h2 id="arena-result-title">Match results</h2>
+              <p class="arena-subtitle" id="arena-matchup"></p>
+              <dl class="arena-metrics">
+                <div><dt>Sampled win rate</dt><dd id="arena-rate"></dd><small id="arena-ci"></small></div>
+                <div><dt>Exact matchup value</dt><dd id="arena-exact"></dd><small>chips per hand</small></div>
+                <div><dt>Paired variance reduction</dt><dd id="arena-reduction"></dd><small id="arena-reduction-note">relative to independent deals</small></div>
+              </dl>
+              <p class="arena-interpretation" id="arena-interpretation"></p>
+              <p class="arena-subtitle" id="arena-diagnostics"></p>
+            </section>
+            <section class="panel" aria-labelledby="arena-audit-title">
+              <div class="arena-audit-head">
+                <div><h2 id="arena-audit-title">Duplicate-deal audit</h2><p class="arena-subtitle">First five deals. Both scores are from the hero’s perspective.</p></div>
+                <button class="action-btn" id="arena-csv" type="button">Export full CSV</button>
+              </div>
+              <div class="arena-table-wrap" tabindex="0" aria-label="Duplicate-deal results">
+                <table>
+                  <thead><tr><th scope="col">Pair</th><th scope="col">Seat 1</th><th scope="col">Seat 2</th><th scope="col">Predealt board</th><th scope="col">Hero in Seat 1</th><th scope="col">Hero in Seat 2</th><th scope="col">Pair mean</th></tr></thead>
+                  <tbody id="arena-deals"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+      <section class="arena-tournament panel" aria-labelledby="arena-tournament-title">
+        <h2 id="arena-tournament-title">Recorded tournament</h2>
+        <p class="arena-subtitle" id="arena-tournament-summary"></p>
+        <details open>
+          <summary>19 sampled matchups</summary>
+          <div class="arena-table-wrap" tabindex="0" aria-label="Recorded tournament results">
+            <table>
+              <thead><tr><th>Hero</th><th>Opponent</th><th>Mean ± 95% half-width</th><th>Exact chips/hand</th><th>Variance saved</th><th>Seed</th></tr></thead>
+              <tbody id="arena-recorded"></tbody>
+            </table>
+          </div>
+        </details>
+        <details>
+          <summary>Exact round robin and exploitability</summary>
+          <p class="arena-subtitle">Each cell is the row agent’s exact chips per hand against the column agent, averaged over seats.</p>
+          <div class="arena-table-wrap" tabindex="0" aria-label="Exact round robin">
+            <table id="arena-matrix"></table>
+          </div>
+        </details>
+      </section>
+      <section class="arena-method" aria-labelledby="arena-method-title">
+        <h2 id="arena-method-title">How evaluation works</h2>
+        <p>The hero plays each Leduc deal twice, once in each seat, with the cards kept fixed. The two payoffs are averaged from the hero’s point of view. The confidence interval, seat-payoff correlation, and variance reduction use those paired observations.</p>
+        <p>Recorded matches use the supplied Week 4 checkpoints and seeds. Select a preset to replay it or choose any two of the eight supplied agents for a fresh comparison.</p>
+      </section>
+    </main>
+  </div>
+  <script src="visit.js"></script>
+  <script src="game.js"></script>
+  <script src="week4-data.js"></script>
+  <script src="week4.js"></script>
+  <script src="week4-ui.js"></script>
+</body>
+</html>

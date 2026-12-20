@@ -1,0 +1,76 @@
+.arena-shell { max-width: 1280px; }
+.arena-title { margin: clamp(30px, 6vw, 75px) 0 26px; }
+.arena-title h1 {
+  margin: 6px 0 12px;
+  color: var(--ink);
+  font: 400 clamp(2.6rem, 6vw, 4.5rem)/1 Georgia, serif;
+  letter-spacing: -.045em;
+}
+.arena-title p:last-child { max-width: 650px; color: var(--muted); font-size: 1.05rem; margin: 0; }
+.arena-modes { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.arena-modes a { color: var(--muted); text-decoration: none; border: 1px solid var(--line); border-radius: 7px; padding: 6px 12px; }
+.arena-modes a[aria-current='page'] { color: var(--gold); border-color: var(--gold); }
+.arena-layout {
+  display: grid;
+  grid-template-columns: minmax(245px, 1fr) minmax(0, 2.35fr);
+  align-items: start;
+  gap: 16px;
+}
+.arena-form, .arena-report .panel { min-width: 0; padding: clamp(15px, 2.4vw, 26px); }
+.arena-shell h2 { margin: 0 0 12px; color: var(--ink); font-size: 1.1rem; }
+.arena-form label { display: block; margin: 13px 0 5px; font-size: .88rem; }
+.arena-form :is(select, input) {
+  width: 100%;
+  min-width: 0;
+  min-height: 43px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: #101010;
+  font: inherit;
+}
+.arena-form select {
+  appearance: none;
+  padding-right: 28px;
+  background: linear-gradient(45deg, transparent 50%, #bfb6a6 50%) right 17px center / 5px 5px no-repeat,
+    linear-gradient(135deg, #bfb6a6 50%, transparent 50%) right 12px center / 5px 5px no-repeat,
+    #101010;
+}
+.arena-form .arena-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.arena-inputs input { display: block; margin-top: 5px; }
+.arena-form .primary { padding-inline: 18px; }
+.arena-rule, .arena-status, .arena-subtitle, .arena-empty p, .arena-method p { color: var(--muted); }
+.arena-rule, .arena-status { font-size: .82rem; }
+.arena-form progress { width: 100%; accent-color: var(--gold); }
+.arena-report section + section { margin-top: 16px; }
+.arena-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 20px 0;
+}
+.arena-metrics > div { border: 1px solid var(--line); border-radius: 10px; padding: 13px; }
+.arena-metrics dt, .arena-metrics small { color: var(--muted); font-size: .78rem; }
+.arena-metrics dd { margin: 5px 0; color: var(--gold); font: 600 clamp(1rem, 1.7vw, 1.35rem) system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.arena-interpretation { color: var(--ink); }
+.arena-audit-head { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+.arena-audit-head p { margin-top: 0; }
+.arena-table-wrap { overflow-x: auto; }
+.arena-table-wrap table { width: 100%; min-width: 540px; border-collapse: collapse; text-align: left; font-size: .82rem; }
+.arena-table-wrap th { color: var(--muted); font-weight: 500; }
+.arena-table-wrap :is(th, td) { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.arena-table-wrap td:last-child { color: var(--gold); }
+.arena-method { max-width: 790px; margin: 40px 0 56px; border-top: 1px solid var(--line); padding-top: 22px; }
+.arena-tournament { margin-top: 20px; }
+.arena-tournament details { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+.arena-tournament summary { cursor: pointer; color: var(--gold); }
+.arena-tournament .arena-table-wrap { margin-top: 10px; }
+.arena-shell [hidden] { display: none; }
+@media (max-width: 750px) {
+  .arena-layout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .arena-metrics { grid-template-columns: 1fr; }
+  .arena-audit-head { flex-wrap: wrap; }
+}

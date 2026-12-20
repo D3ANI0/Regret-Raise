@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Play Kuhn Poker, Leduc and restricted Hold’em against trained policies. Compare agents with duplicate deals in the Regret &amp; Raise Arena." />
+  <title>Regret &amp; Raise — Poker AI Lab</title>
+
+
+
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="table-theme.css" />
+  <link rel="stylesheet" href="intro.css" />
+</head>
+<body>
+  <section class="cinema-intro" id="cinema-intro" aria-label="Opening film clip" data-local-clip="casino-intro.mp4" tabindex="-1" hidden>
+    <video id="intro-video" aria-label="Casino opening clip. Press Escape to skip." playsinline></video>
+    <p id="intro-sound-hint" hidden>Tap anywhere or press Enter for sound</p>
+  </section>
+  <div class="shell" id="site-content">
+    <header class="topbar">
+      <a class="brand" href="#game"><span class="brand-mark" aria-hidden="true">♠</span><span>REGRET <span class="brand-dim">&amp; RAISE</span></span></a>
+      <nav class="nav"><a class="active" href="#game">Play</a><a href="arena.html">Leduc Arena</a><a href="holdem-arena.html">Hold’em Arena</a><a href="#lab">Research lab</a><a href="#about">About</a></nav>
+      <div class="status"><span class="live-dot"></span> Local inference</div>
+    </header>
+
+    <main>
+      <section class="hero" id="game" aria-labelledby="table-title">
+        <div>
+          <p class="eyebrow">REGRET &amp; RAISE POKER LAB</p>
+          <h1 id="table-title" tabindex="-1">The poker table</h1>
+        </div>
+        <div class="hero-copy">
+          <p>Play heads-up against a trained CFR opponent.</p>
+          <a id="intro-original" href="https://www.youtube.com/watch?v=u1GHXwa6IS0" hidden>Watch the opening clip on YouTube</a>
+          <a id="intro-replay" href="#cinema-intro" hidden>Replay intro with sound</a>
+        </div>
+      </section>
+
+      <section class="game-layout">
+        <section class="table-panel" id="playing-table" data-state="waiting" aria-label="Poker table">
+          <div class="table-meta"><span>Hand <span id="hand-id">—</span></span><span id="street-label">Dealing</span><span>Pot <strong id="pot-top">2</strong></span></div>
+          <div class="felt-wrap">
+            <div class="felt">
+              <div class="seat seat-top">
+                <span class="avatar bot">B</span>
+                <div><strong>REGRET &amp; RAISE</strong><span id="bot-stack"></span><span class="thinking" id="bot-thinking"></span></div>
+                <div class="card playing-card opponent-card face-down" id="bot-card" role="img" aria-label="Regret &amp; Raise’s private card: face down">
+                  <span class="card-rank" aria-hidden="true">?</span>
+                  <span class="card-suit" aria-hidden="true"></span>
+                </div>
+                <div class="card playing-card opponent-card face-down" id="bot-card-2" role="img" hidden><span class="card-rank" aria-hidden="true"></span><span class="card-suit" aria-hidden="true"></span></div>
+              </div>
+              <div class="pot"><strong id="pot">2</strong><small>CHIP POT</small></div>
+              <div class="board" id="board">
+                <div class="card playing-card face-down" id="board-card" role="img" aria-label="Public card face down">
+                  <span class="card-rank" aria-hidden="true">?</span>
+                  <span class="card-suit" aria-hidden="true"></span>
+                </div>
+                <div class="card playing-card" id="board-card-2" role="img" hidden><span class="card-rank" aria-hidden="true"></span><span class="card-suit" aria-hidden="true"></span></div>
+                <div class="card playing-card" id="board-card-3" role="img" hidden><span class="card-rank" aria-hidden="true"></span><span class="card-suit" aria-hidden="true"></span></div>
+                <div class="card playing-card" id="board-card-4" role="img" hidden><span class="card-rank" aria-hidden="true"></span><span class="card-suit" aria-hidden="true"></span></div>
+                <div class="card playing-card" id="board-card-5" role="img" hidden><span class="card-rank" aria-hidden="true"></span><span class="card-suit" aria-hidden="true"></span></div>
+                <span class="board-label">PUBLIC BOARD</span>
+              </div>
+              <div class="table-rule"><span id="game-type"></span> · LIMIT BETTING</div>
+              <div class="seat seat-bottom">
+                <div class="player-name"><span class="avatar user">Y</span><div><strong>YOU</strong><span id="user-stack"></span></div></div>
+                <div class="card playing-card private-card" id="hole-card" role="img" aria-label="Your private card">
+                  <span class="card-rank" aria-hidden="true"></span>
+                  <span class="card-suit" aria-hidden="true"></span>
+                </div>
+                <div class="card playing-card private-card" id="hole-card-2" role="img" hidden><span class="card-rank" aria-hidden="true"></span><span class="card-suit" aria-hidden="true"></span></div>
+              </div>
+            </div>
+          </div>
+          <div class="action-area">
+            <div class="action-context"><span class="eyebrow" id="action-label">TABLE ACTION</span><p id="prompt" role="status">Loading trained policies.</p></div>
+            <div class="actions" id="actions">
+              <button class="action-btn secondary" data-action="fold" disabled>Fold</button>
+              <button class="action-btn neutral" data-action="call" disabled>Check</button>
+              <button class="action-btn primary" data-action="raise" disabled>Bet</button>
+            </div>
+            <button class="action-btn primary deal-button" id="new-hand" disabled>Deal new hand</button>
+          </div>
+          <div class="hand-history"><div class="section-heading"><span>Hand trace</span><span class="mono muted" id="trace-count">0 actions</span></div><div id="trace"><div class="empty-trace">Your decisions will appear here.</div></div></div>
+        </section>
+
+        <aside class="sidebar panel">
+          <div class="section-heading"><span>Match setup</span></div>
+          <label class="field-label" for="mode">Opponent policy</label>
+          <select id="mode"></select>
+          <div class="policy-card"><div class="policy-top"><span class="avatar bot">B</span><div><strong id="policy-name">Loading policies</strong><span id="policy-note"></span></div></div><div class="policy-stats"><span>Policy exploitability<strong id="policy-expl">—</strong></span><span>Nodes<strong id="policy-nodes">—</strong></span></div></div>
+          <div class="rule-list"><div><span>Deck</span><b id="deck-rule"></b></div><div><span>Bet sizes</span><b id="bets-rule"></b></div><div><span>Cap</span><b id="raise-rule"></b></div><div><span>Forced bets</span><b id="forced-bets"></b></div></div>
+          <div class="sidebar-note"><span class="info-icon">i</span><span>Regret &amp; Raise reveals its private card when the hand ends.</span></div>
+        </aside>
+
+        <aside class="insights panel">
+          <div class="section-heading"><span>Decision lens</span></div>
+          <div class="lens-card">
+            <div class="lens-title" id="lens-title"></div>
+            <p id="lens-copy"></p>
+            <div id="lens-picker" hidden><label for="lens-decision">Review an opponent action</label><select id="lens-decision"></select></div>
+            <div class="prob-row"><span id="fold-label">Fold</span><div class="bar"><i id="fold-bar"></i></div><b id="fold-prob">—</b></div>
+            <div class="prob-row"><span id="call-label">Check / call</span><div class="bar"><i id="call-bar"></i></div><b id="call-prob">—</b></div>
+            <div class="prob-row"><span id="raise-label">Bet / raise</span><div class="bar"><i id="raise-bar"></i></div><b id="raise-prob">—</b></div>
+          </div>
+          <div class="mini-chart"><div class="chart-header"><span>Research run · log scale</span><strong>ε <span id="eps-value">—</span></strong></div><svg viewBox="0 0 260 76" preserveAspectRatio="none" role="img" aria-label="Exploitability by training iteration, logarithmic vertical scale"><path class="gridline" d="M0 16H260M0 38H260M0 60H260"/><path class="chart-area" id="chart-area"/><path class="chart-line" id="chart-line"/></svg><div class="chart-axis"><span>Iteration 1</span><span id="last-iteration"></span></div></div>
+        </aside>
+      </section>
+
+      <section class="lab-section research-lab" id="lab" aria-labelledby="lab-title">
+        <div class="research-title">
+          <h2 id="lab-title">Research Lab</h2>
+          <p>How well does self-play learn to bluff? For Kuhn and Leduc, Regret &amp; Raise compares strategies using exact exploitability in chips per hand. The restricted Hold’em archive instead reports feasible-response diagnostics, not certified exploitability.</p>
+        </div>
+        <div class="research-weeks">
+          <article class="research-week">
+            <p class="eyebrow">WEEK 1</p>
+            <h3>Kuhn Poker</h3>
+            <p>Vanilla counterfactual regret minimization (CFR) learned a mixed strategy in the three-card game. After 100,000 iterations, the average policy reached <strong>0.00063</strong> exploitability. Its game value, −0.05555 chips per hand for the first player, agreed with the analytical value of −1/18.</p>
+          </article>
+          <article class="research-week">
+            <p class="eyebrow">WEEK 2</p>
+            <h3>Tabular Leduc</h3>
+            <p>Leduc adds a public card and a second betting round, yielding 288 information sets. The study compared seven tabular methods on that same game tree. After 20,000 iterations, CFR+ and DCFR reached <strong>0.0000025</strong> and <strong>0.0000030</strong> exploitability, respectively.</p>
+          </article>
+          <article class="research-week">
+            <p class="eyebrow">WEEK 3</p>
+            <h3>Deep CFR</h3>
+            <p>External-sampling self-play fills reservoir buffers with sampled regrets and action probabilities. Advantage networks estimate regrets for each player, and a strategy network learns the average policy from the buffers. The main 120-iteration run family reached <strong>0.180</strong> median exploitability across three seeds (0.147–0.203).</p>
+          </article>
+        </div>
+        <div class="research-details">
+          <article class="research-comparison">
+            <h3>Comparing methods at the same work budget</h3>
+            <table>
+              <caption>Reported Leduc results at approximately five million game-tree nodes visited</caption>
+              <thead><tr><th scope="col">Method</th><th scope="col">Exploitability</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Deep CFR, three-seed median</th><td>0.180</td></tr>
+                <tr><th scope="row">Perfect approximator</th><td>0.050</td></tr>
+                <tr><th scope="row">Linear external-sampling MCCFR</th><td>0.037–0.046</td></tr>
+                <tr><th scope="row">CFR+</th><td>0.0032</td></tr>
+                <tr><th scope="row">DCFR</th><td>0.0014</td></tr>
+              </tbody>
+            </table>
+            <p>The perfect approximator replaces the neural fits with exact weighted averages of the sampled targets. The gap to Deep CFR shows how much fitting can matter even when both methods use the same sampling scheme.</p>
+          </article>
+          <article class="research-comparison">
+            <h3>What the ablations tested</h3>
+            <table>
+              <caption>Reported Week 3 results after 40 iterations, one seed per variant</caption>
+              <thead><tr><th scope="col">Training configuration</th><th scope="col">Exploitability</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Warm-start baseline</th><td>0.237</td></tr>
+                <tr><th scope="row">Retrain from scratch</th><td>0.565</td></tr>
+                <tr><th scope="row">Smaller reservoir buffers</th><td>0.373</td></tr>
+                <tr><th scope="row">250 traversals per iteration</th><td>0.287</td></tr>
+                <tr><th scope="row">LayerNorm residual network</th><td>0.272</td></tr>
+                <tr><th scope="row">1,000 training steps per iteration</th><td>0.148</td></tr>
+              </tbody>
+            </table>
+            <p>Warm-starting and a larger optimization budget helped in these runs. Each ablation used one seed, and the traversal and training-step variants used different amounts of compute.</p>
+          </article>
+        </div>
+        <article class="research-comparison">
+          <h3>Restricted Texas Hold’em</h3>
+          <p>The archive adds trained CFR, CFR+ and Discounted CFR policies using ten equity buckets per street. Each agent looks up its preflop strength from 169 starting-hand classes and uses 250 rollouts for postflop strength. The <a href="holdem-arena.html#archive-arena">Hold’em Arena</a> compares these agents over 48,000 held-out deal pairs.</p>
+        </article>
+        <p class="research-note">Match setup shows exact exploitability for Kuhn and Leduc. The Leduc chart shows the original research log. Compare policies in the <a href="arena.html">Week 4 Arena</a>, or see equilibrium suggestions and play both seats in the <a href="leduc-coach.html">Leduc Coach</a>.</p>
+      </section>
+      <section class="footer-note about-section" id="about" aria-labelledby="about-title">
+        <div>
+          <h2 id="about-title">About Regret &amp; Raise</h2>
+          <p>Regret &amp; Raise was made by <strong>Dhulipalla Naga Anirudh</strong> and <strong>Shourya Jhawar</strong>, second-year undergraduate students at Plaksha University, as a poker AI research project.</p>
+          <p>The browser plays from exported action probabilities. For Deep CFR, those probabilities come from evaluating the trained strategy network across all Leduc information sets.</p>
+        </div>
+        <a class="repository-link" href="https://github.com/D3ANI0/Regret-Raise">View the research on GitHub</a>
+      </section>
+    </main>
+  </div>
+  <script src="policies.js"></script>
+  <script src="game.js"></script>
+  <script src="holdem.js"></script>
+  <script src="arena.js"></script>
+  <script src="flop-policy.js"></script>
+  <script src="postflop-policy.js"></script>
+  <script src="preflop-policy.js"></script>
+  <script src="holdem-archive-data.js"></script>
+  <script src="holdem-archive.js"></script>
+  <script src="app.js"></script>
+  <script src="intro.js"></script>
+</body>
+</html>

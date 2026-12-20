@@ -1,0 +1,41 @@
+.cinema-active { overflow: hidden; }
+
+.cinema-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #000;
+  outline: none;
+  opacity: 1;
+  transition: opacity .65s ease;
+}
+
+.cinema-intro[hidden] { display: none; }
+.cinema-intro.is-fading { opacity: 0; pointer-events: none; }
+
+#intro-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+#intro-sound-hint {
+  position: absolute;
+  inset: auto 0 max(20px, env(safe-area-inset-bottom));
+  margin: 0;
+  padding: 12px;
+  background: linear-gradient(90deg, #0000, #000d 25%, #000d 75%, #0000);
+  color: #fff;
+  text-align: center;
+  font: 600 1rem/1.4 system-ui, sans-serif;
+  pointer-events: none;
+}
+.cinema-intro:has(#intro-sound-hint:not([hidden])) { cursor: pointer; }
+.hero-copy p { margin: 0; }
+:is(#intro-original, #intro-replay) { display: inline-block; margin-top: 5px; color: var(--gold); font-size: .85rem; }
+:is(#intro-original, #intro-replay)[hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cinema-intro { transition: none; }
+}
