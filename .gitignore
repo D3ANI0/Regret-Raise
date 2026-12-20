@@ -1,0 +1,22 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Local environments and editor settings
+.venv/
+venv/
+.vscode/
+.idea/
+
+# Local model checkpoints (published NumPy policies in results/ are retained)
+*.pt
+*.pth
+
+# Smoke-test outputs; preserve published benchmark results
+results/smoke/
+
+# OS metadata
+.DS_Store
+Thumbs.db
