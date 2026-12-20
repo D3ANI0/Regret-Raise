@@ -264,7 +264,7 @@ def main(iterations=100_000, make_plot=True):
     slope_avg = loglog_slope(ts, eps_avg)
     slope_last = loglog_slope(ts, eps_last)
     print(f"\nLog-log slope (T >= 100): average strategy = {slope_avg:.2f}, "
-          f"last iterate = {slope_last:.2f}   (theory: average <= -0.5 worst case)")
+          f"last iterate = {slope_last:.2f}   (reference: T^(-1/2) average regret)")
 
     if make_plot:
         import matplotlib

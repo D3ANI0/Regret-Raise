@@ -57,11 +57,14 @@ def make_solver(name, tree, seed):
 
 
 def run(name, iters, seed=0):
+    if iters < 1:
+        raise ValueError("Iterations must be positive.")
     tree = build_tree(Leduc())
     solver = make_solver(name, tree, seed)
     is_mc = name.startswith("mccfr")
     get_policy = (lambda: solver.average_policy(tree)) if is_mc else solver.average_policy
     pts = set(int(x) for x in np.unique(np.logspace(0, np.log10(iters), 120).astype(int)))
+    pts.add(iters)  # include the final iteration despite floating-point logspace rounding
     log = []
     for t in range(1, iters + 1):
         solver.step()

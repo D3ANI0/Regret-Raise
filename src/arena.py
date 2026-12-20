@@ -15,7 +15,7 @@ from tree import expected_value
 
 
 def play_hand(game, agents, deal, rng):
-    """Play one hand; returns the payoff of seat 0."""
+    """Play one Leduc hand with a fixed three-card deal; return seat 0 payoff."""
     c0, c1, board = deal
     s = game.initial_state().child(c0 * 6 + c1)
     while not s.is_terminal():
@@ -28,6 +28,8 @@ def play_hand(game, agents, deal, rng):
 
 def duplicate_match(game, hero, villain, num_deals=20_000, seed=0):
     """Returns mean chips/hand for hero, its 95% CI half-width, and variance statistics."""
+    if num_deals < 2:
+        raise ValueError("At least two duplicate deals are required to estimate a confidence interval.")
     rng = random.Random(seed)
     X = np.empty(num_deals)
     Y = np.empty(num_deals)
@@ -36,13 +38,22 @@ def duplicate_match(game, hero, villain, num_deals=20_000, seed=0):
         X[k] = play_hand(game, (hero, villain), (c0, c1, board), rng)
         Y[k] = -play_hand(game, (villain, hero), (c0, c1, board), rng)
     D = 0.5 * (X + Y)
-    se = D.std(ddof=1) / math.sqrt(num_deals)
-    independent_var = 0.25 * (X.var(ddof=1) + Y.var(ddof=1))     # variance if X, Y were independent
+    pair_var = float(D.var(ddof=1))
+    std = float(D.std(ddof=1))
+    se = std / math.sqrt(num_deals)
+
+    # Compare the paired score to the variance of independent seat assignments.
+    # Correlation and relative reduction are undefined for degenerate samples.
+    var_x, var_y = float(X.var(ddof=1)), float(Y.var(ddof=1))
+    independent_var = 0.25 * (var_x + var_y)
+    reduction = 1.0 - pair_var / independent_var if independent_var > 0 else None
+    corr = float(np.corrcoef(X, Y)[0, 1]) if var_x > 0 and var_y > 0 else None
     return {
-        "mean": float(D.mean()), "ci95": float(1.96 * se),
-        "std_per_pair": float(D.std(ddof=1)),
-        "variance_reduction": float(1.0 - D.var(ddof=1) / independent_var),
-        "corr_XY": float(np.corrcoef(X, Y)[0, 1]),
+        "mean": float(D.mean()),
+        "ci95": float(1.96 * se),
+        "std_per_pair": std,
+        "variance_reduction": reduction,
+        "corr_XY": corr,
         "num_deals": num_deals,
     }
 

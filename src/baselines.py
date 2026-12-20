@@ -61,7 +61,8 @@ def policy_from_rule(tree, rule):
     for i, (_, key) in enumerate(tree.info_keys):
         legal = tree.info_actions[i]
         a = rule(key, legal)
-        assert a in legal
+        if a not in legal:
+            raise ValueError(f"Rule chose illegal action {a} at {key}: {legal}")
         pol[tree.info_offset[i] + legal.index(a)] = 1.0
     return pol
 
@@ -76,10 +77,24 @@ def baseline_policies(tree):
     }
 
 
+def validate_policy(tree, policy):
+    """Return a finite, nonnegative flat probability vector aligned to the tree."""
+    policy = np.asarray(policy, dtype=np.float64)
+    if policy.shape != (tree.F,):
+        raise ValueError(f"Expected policy shape {(tree.F,)}, got {policy.shape}")
+    if not np.isfinite(policy).all() or (policy < 0).any():
+        raise ValueError("Policy must contain finite, nonnegative probabilities.")
+    if not np.allclose(np.add.reduceat(policy, tree.info_offset), 1.0,
+                       rtol=0.0, atol=1e-6):
+        raise ValueError("Action probabilities must sum to one in each information set.")
+    return policy
+
+
 class PolicyAgent:
     """Plays a flat policy: looks up the infoset's action probabilities and samples."""
 
     def __init__(self, tree, policy):
+        policy = validate_policy(tree, policy)
         self.table = {}
         for i, (player, key) in enumerate(tree.info_keys):
             o, acts = tree.info_offset[i], tree.info_actions[i]

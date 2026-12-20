@@ -95,3 +95,63 @@ def test_duplicate_deals_reduce_variance(setup):
     r = duplicate_match(game, PolicyAgent(tree, agents["TAG"]), PolicyAgent(tree, agents["Always-Call"]),
                         num_deals=10_000, seed=2)
     assert r["corr_XY"] < -0.2 and r["variance_reduction"] > 0.2
+
+
+# --- Regression tests for input validation and reproducibility ----------------
+def test_multi_digit_seed_and_policy_validation(setup, tmp_path):
+    from run_week4 import load_deep_policies
+
+    _, tree, agents = setup
+    np.save(tmp_path / "deepcfr_s12.npy", agents["Random"])
+    np.save(tmp_path / "deepcfr_s2.npy", agents["Random"])
+    assert list(load_deep_policies(tree, tmp_path)) == [
+        "Deep CFR (seed 2)", "Deep CFR (seed 12)"
+    ]
+
+    np.save(tmp_path / "deepcfr_s13.npy", np.zeros(tree.F))
+    with pytest.raises(ValueError, match="sum to one"):
+        load_deep_policies(tree, tmp_path)
+
+
+def test_missing_deep_policies(setup, tmp_path):
+    from run_week4 import load_deep_policies
+
+    _, tree, _ = setup
+    with pytest.raises(ValueError, match="No Deep CFR policies"):
+        load_deep_policies(tree, tmp_path)
+
+
+def test_invalid_policy_is_rejected(setup):
+    _, tree, _ = setup
+    with pytest.raises(ValueError, match="shape"):
+        PolicyAgent(tree, np.zeros(tree.F + 1))
+    bad = np.ones(tree.F)
+    bad[0] = np.nan
+    with pytest.raises(ValueError, match="finite"):
+        PolicyAgent(tree, bad)
+
+
+def test_duplicate_match_needs_two_pairs(setup):
+    game, tree, agents = setup
+    agent = PolicyAgent(tree, agents["Random"])
+    with pytest.raises(ValueError, match="At least two"):
+        duplicate_match(game, agent, agent, num_deals=1)
+
+
+def test_degenerate_payoff_statistics(monkeypatch):
+    import arena
+
+    monkeypatch.setattr(arena, "play_hand", lambda *args: 0)
+    result = duplicate_match(Leduc(), None, None, num_deals=3)
+    assert result["mean"] == result["ci95"] == 0.0
+    assert result["variance_reduction"] is None
+    assert result["corr_XY"] is None
+
+
+def test_duplicate_match_reproducibility(setup):
+    game, tree, agents = setup
+    hero = PolicyAgent(tree, agents["Random"])
+    villain = PolicyAgent(tree, agents["TAG"])
+    assert duplicate_match(game, hero, villain, num_deals=100, seed=9) == (
+        duplicate_match(game, hero, villain, num_deals=100, seed=9)
+    )

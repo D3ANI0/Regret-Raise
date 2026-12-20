@@ -1,0 +1,619 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regret &amp; Raise: play Leduc Hold’em against a poker AI</title>
+<meta name="description" content="Play Leduc Hold’em against an equilibrium strategy computed with counterfactual regret minimization, or a Deep CFR neural network, and inspect the probabilities it used.">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f4f6f9; --panel: #ffffff; --text: #1b2430; --muted: #5a6677; --line: #dbe1ea;
+  --accent: #1f6feb; --accent-text: #ffffff;
+  --felt: #1d5c43; --felt-dark: #154634; --felt-text: #eaf5ee;
+  --card: #fbfbf8; --card-text: #1b2430; --red: #c0392b;
+  --good: #187a47; --bad: #c0392b;
+  --fold: #d9534f; --call: #4a90d9; --raise: #2e9e6b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e131a; --panel: #161d27; --text: #e6ebf2; --muted: #98a4b5; --line: #2a3443;
+    --accent: #5aa2ff; --accent-text: #08111f;
+    --felt: #14402f; --felt-dark: #0e3125; --felt-text: #e2f1e8;
+    --red: #cf4a3f; --good: #4cc38a; --bad: #ff7b72;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 1000px; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { margin: 0; font-size: 1.7rem; letter-spacing: -0.01em; }
+h1 span { color: var(--muted); font-weight: 500; font-size: 1.05rem; margin-left: 8px; }
+.sub { margin: 4px 0 18px; color: var(--muted); }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-bottom: 14px; }
+.controls label { display: flex; align-items: center; gap: 8px; font-size: 0.95rem; }
+select, button { font: inherit; }
+select { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+button { cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 8px 14px; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+.oppdesc { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 0.9rem; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 800px) { .layout { grid-template-columns: 1fr; } }
+
+/* table */
+.table { background: radial-gradient(ellipse at center, var(--felt) 0%, var(--felt-dark) 100%);
+  color: var(--felt-text); border-radius: 18px; padding: 18px 16px; border: 6px solid #3b2a1c; }
+.seat { text-align: center; }
+.seat .who { font-size: 0.85rem; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.85; margin-bottom: 6px; }
+.cards { display: flex; gap: 10px; justify-content: center; min-height: 92px; }
+.mid { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0; }
+.mid .col { flex: 1 1 0; min-width: 0; text-align: center; }
+.chipline { font-size: 0.9rem; opacity: 0.92; }
+.pot { font-size: 1.5rem; font-weight: 700; }
+.card { width: 62px; height: 88px; border-radius: 9px; background: var(--card); color: var(--card-text);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.4); font-weight: 700; user-select: none; }
+.card .r { font-size: 1.9rem; line-height: 1; }
+.card .s { font-size: 1.5rem; line-height: 1.1; }
+.card.red { color: var(--red); }
+.card.back { background: repeating-linear-gradient(45deg, #2b4f9e 0 6px, #213f80 6px 12px); border: 2px solid #e8edf7; }
+.card.empty { background: transparent; border: 2px dashed rgba(255,255,255,0.35); box-shadow: none; }
+.status { text-align: center; min-height: 1.6em; margin: 10px 0 2px; font-weight: 600; }
+.actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+.actions button { min-width: 112px; padding: 12px 16px; font-weight: 600; background: #f4f6f8; color: #14202e; border: 2px solid transparent; }
+.actions button.fold { border-color: var(--fold); }
+.actions button.call { border-color: var(--call); }
+.actions button.raise { border-color: var(--raise); }
+.actions button kbd { opacity: 0.6; font-size: 0.75rem; margin-left: 4px; }
+.coachline { text-align: center; min-height: 1.4em; margin-top: 8px; font-size: 0.92rem; }
+.next { text-align: center; margin-top: 10px; }
+.next button { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; padding: 10px 22px; }
+.log { list-style: none; margin: 12px 0 0; padding: 10px 12px; background: rgba(0,0,0,0.22); border-radius: 10px;
+  font-size: 0.88rem; max-height: 130px; overflow: auto; }
+.log li { padding: 1px 0; }
+.log:empty { display: none; }
+@media (max-width: 480px) {
+  .card { width: 52px; height: 74px; }
+  .card .r { font-size: 1.5rem; } .card .s { font-size: 1.2rem; }
+  .cards { min-height: 78px; }
+  .pot { font-size: 1.25rem; } .chipline { font-size: 0.8rem; }
+  .actions button { min-width: 92px; padding: 11px 10px; }
+  .table { padding: 14px 10px; }
+}
+
+/* side panels */
+.side > * + * { margin-top: 14px; }
+.stat-row { display: flex; justify-content: space-between; gap: 8px; }
+.stat { text-align: center; flex: 1; }
+.stat b { display: block; font-size: 1.35rem; }
+.stat span { color: var(--muted); font-size: 0.8rem; }
+.pos { color: var(--good); } .neg { color: var(--bad); }
+svg.spark { width: 100%; height: 84px; margin-top: 8px; display: block; }
+h2 { margin: 0 0 8px; font-size: 1.05rem; }
+.hint { color: var(--muted); font-size: 0.88rem; margin: 6px 0 0; }
+
+/* review */
+.result { font-size: 1.1rem; margin: 0 0 6px; }
+.rtable { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.rtable th, .rtable td { text-align: left; padding: 7px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+.rtable th { color: var(--muted); font-weight: 600; border-top: 0; }
+.bars { display: grid; gap: 3px; min-width: 150px; }
+.bar { display: grid; grid-template-columns: 52px 1fr 38px; gap: 6px; align-items: center; font-size: 0.78rem; }
+.bar .track { height: 9px; border-radius: 5px; background: var(--line); overflow: hidden; }
+.bar .fill { display: block; height: 100%; }
+.bar.chosen .lab { font-weight: 700; }
+.bar.chosen .track { outline: 2px solid var(--text); }
+.fill.f { background: var(--fold); } .fill.c { background: var(--call); } .fill.r { background: var(--raise); }
+.note { color: var(--muted); font-size: 0.8rem; }
+.tag { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 0.75rem; border: 1px solid var(--line); }
+.tag.you { border-color: var(--accent); color: var(--accent); }
+details { margin-top: 14px; }
+details summary { cursor: pointer; font-weight: 600; }
+details p, details li { color: var(--muted); font-size: 0.92rem; }
+footer { margin-top: 22px; color: var(--muted); font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Regret &amp; Raise <span>Leduc Hold’em</span></h1>
+  <p class="sub">Play a poker AI that learned to bluff and call at the right frequencies, then inspect the probabilities it used.</p>
+
+  <section class="panel controls" aria-label="Game settings">
+    <label>Opponent <select id="opp"></select></label>
+    <label><input type="checkbox" id="coach"> Coach: show what equilibrium would do</label>
+    <label><input type="checkbox" id="dup"> Duplicate deals</label>
+    <button id="reset" type="button">New session</button>
+    <p class="oppdesc" id="oppdesc"></p>
+  </section>
+
+  <div class="layout">
+    <div>
+      <section class="table" aria-label="Poker table">
+        <div class="seat">
+          <div class="who">Opponent</div>
+          <div class="cards" id="oppCard"></div>
+        </div>
+        <div class="mid">
+          <div class="col"><div class="chipline">Opponent in</div><div class="pot" id="oppIn">1</div></div>
+          <div class="col">
+            <div class="chipline" id="street">Round 1</div>
+            <div class="cards" id="board" aria-label="Public card"></div>
+            <div class="chipline">Pot <b id="potTotal">2</b></div>
+          </div>
+          <div class="col"><div class="chipline">You in</div><div class="pot" id="myIn">1</div></div>
+        </div>
+        <div class="seat">
+          <div class="cards" id="myCard"></div>
+          <div class="who" id="seatInfo">You</div>
+        </div>
+        <div class="status" id="status" role="status" aria-live="polite"></div>
+        <div class="actions" id="actions">
+          <button type="button" class="fold" id="btnFold" disabled>Fold <kbd>F</kbd></button>
+          <button type="button" class="call" id="btnCall" disabled>Check <kbd>C</kbd></button>
+          <button type="button" class="raise" id="btnRaise" disabled>Bet 2 <kbd>R</kbd></button>
+        </div>
+        <div class="coachline" id="coachline"></div>
+        <div class="next"><button type="button" id="next" hidden>Deal next hand</button></div>
+        <ul class="log" id="log" aria-label="Action log"></ul>
+      </section>
+
+      <section class="panel" id="review" style="margin-top:14px" hidden>
+        <h2>Strategy X-ray</h2>
+        <p class="result" id="result"></p>
+        <div style="overflow-x:auto">
+          <table class="rtable">
+            <thead><tr><th>Who</th><th>Spot</th><th>Holding</th><th>Move</th><th>Probabilities</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <p class="hint">For the AI’s moves, the bars show the probabilities its policy used with the cards it held (revealed now). For your moves, they show what the equilibrium strategy would have done in your spot. A mixed strategy picks among several moves at random, so a “rare” move is not necessarily a mistake.</p>
+      </section>
+    </div>
+
+    <aside class="side">
+      <section class="panel">
+        <h2>Session</h2>
+        <div class="stat-row">
+          <div class="stat"><b id="sHands">0</b><span>hands</span></div>
+          <div class="stat"><b id="sNet">0</b><span>net chips</span></div>
+          <div class="stat"><b id="sAvg">0.00</b><span id="sAvgLabel">chips / hand</span></div>
+        </div>
+        <svg class="spark" id="spark" viewBox="0 0 300 84" preserveAspectRatio="none" aria-label="Cumulative chips"></svg>
+        <p class="hint" id="dupnote"></p>
+      </section>
+      <section class="panel">
+        <h2>Why “duplicate deals”?</h2>
+        <p class="hint" style="margin-top:0">Poker results are dominated by luck. In duplicate mode every deal is played twice with the seats swapped, so you hold both hands of the pair. The pair’s total score cancels most of the card luck, the same trick the project’s tournament uses.</p>
+      </section>
+    </aside>
+  </div>
+
+  <details class="panel">
+    <summary>Rules of Leduc Hold’em</summary>
+    <ul>
+      <li>Six cards: J, Q, K in two suits. Each player antes 1 chip and gets one private card.</li>
+      <li>Round 1: players act in turn (seat 1 first). You may check or bet 2; facing a bet you may fold, call, or raise by 2. At most two raises per round.</li>
+      <li>Then one public card is dealt and round 2 is played the same way with bets of 4.</li>
+      <li>At showdown, a pair with the public card wins; otherwise the higher card wins; equal cards split the pot.</li>
+    </ul>
+  </details>
+  <details class="panel">
+    <summary>About this project</summary>
+    <p>Regret &amp; Raise implements counterfactual regret minimization (CFR, CFR+, DCFR, Monte Carlo CFR) and Deep CFR from scratch on Kuhn Poker and Leduc Hold’em, checked against exact solutions and the OpenSpiel reference implementation. The equilibrium opponent here is a CFR+ strategy whose exploitability (the most a perfect opponent could win per hand) is about 0.00003 chips. The neural-network opponent is a Deep CFR policy (the best of three training runs, with exploitability about 0.15 chips; the other two reach 0.18 and 0.20): noticeably weaker, which is the measured price of replacing the lookup table with a network. Leduc is a tiny game by design: it is what makes exact verification possible.</p>
+    <p>Everything runs in your browser. The game rules in this page are a port of the Python implementation and were verified to give the same exact expected values.</p>
+  </details>
+  <footer>Chips per hand, ante = 1 chip. Cards are dealt with your browser’s random number generator.</footer>
+</div>
+
+<script>
+/* Leduc Hold'em rules, a line-for-line port of src/games.py (LeducState).
+ * Cards 0..5 = J♠ J♥ Q♠ Q♥ K♠ K♥ (rank = card >> 1).  Actions: 0 fold, 1 call/check, 2 raise/bet.
+ * Pure logic, no DOM: the same file runs in the browser demo and in Node for testing. */
+(function (root) {
+  "use strict";
+  const RANKS = "JQK", BET = [2, 4], MAX_RAISES = 2;
+  const FOLD = 0, CALL = 1, RAISE = 2;
+
+  const rank = (c) => c >> 1;
+  const clone = (s) => Object.assign({}, s, { priv: s.priv.slice(), contrib: s.contrib.slice() });
+  const toCall = (s) => s.contrib[1 - s.player] - s.contrib[s.player];
+
+  function newState(c0, c1) {
+    return { stage: "play", priv: [c0, c1], board: null, pub: "", contrib: [1, 1],
+             player: 0, raises: 0, acted: 0, rnd: 0, folder: -1 };
+  }
+
+  function legalActions(s) {
+    const out = toCall(s) > 0 ? [FOLD, CALL] : [CALL];
+    if (s.raises < MAX_RAISES) out.push(RAISE);
+    return out;
+  }
+
+  function apply(s, a) {
+    const n = clone(s), p = s.player, opp = 1 - p, tc = toCall(s);
+    n.pub = s.pub + "fcr"[a];
+    if (a === FOLD) { n.stage = "terminal"; n.folder = p; return n; }
+    if (a === CALL) {
+      n.contrib[p] = n.contrib[opp];
+      n.acted = s.acted + 1;
+      if (tc > 0 || n.acted >= 2) {                     // betting round is over
+        n.player = 0; n.raises = 0; n.acted = 0;
+        n.stage = s.rnd === 0 ? "board" : "terminal";
+      } else {
+        n.player = opp;
+      }
+      return n;
+    }
+    n.contrib[p] = n.contrib[opp] + BET[s.rnd];         // raise / bet
+    n.raises = s.raises + 1; n.acted = s.acted + 1; n.player = opp;
+    return n;
+  }
+
+  function dealBoard(s, card) {
+    const n = clone(s);
+    n.board = card; n.rnd = 1; n.stage = "play";
+    n.pub = s.pub + "/" + RANKS[rank(card)];
+    n.player = 0; n.raises = 0; n.acted = 0;
+    return n;
+  }
+
+  const score = (card, board) => (rank(card) === rank(board) ? 10 + rank(card) : rank(card));
+
+  /* payoffs [seat0, seat1] at a terminal state */
+  function returns(s) {
+    const c = s.contrib;
+    if (s.folder >= 0) {
+      const r = [0, 0];
+      r[1 - s.folder] = c[s.folder]; r[s.folder] = -c[s.folder];
+      return r;
+    }
+    const s0 = score(s.priv[0], s.board), s1 = score(s.priv[1], s.board);
+    if (s0 > s1) return [c[1], -c[1]];
+    if (s0 < s1) return [-c[0], c[0]];
+    return [0, 0];
+  }
+
+  const infosetKey = (s, player) => RANKS[rank(s.priv[player])] + ":" + s.pub;
+
+  function randomDeal(rng) {
+    rng = rng || Math.random;
+    const cards = [0, 1, 2, 3, 4, 5];
+    for (let i = cards.length - 1; i > 0; i--) {         // Fisher-Yates shuffle
+      const j = Math.floor(rng() * (i + 1));
+      [cards[i], cards[j]] = [cards[j], cards[i]];
+    }
+    return [cards[0], cards[1], cards[2]];               // [seat0 card, seat1 card, board]
+  }
+
+  /* sample an action from probs (indexed by action id) restricted to the legal actions */
+  function sampleAction(probs, legal, rng) {
+    rng = rng || Math.random;
+    let total = 0;
+    for (const a of legal) total += probs[a];
+    let u = rng() * total;
+    for (const a of legal) { u -= probs[a]; if (u <= 0) return a; }
+    return legal[legal.length - 1];
+  }
+
+  /* exact expected payoff of seat 0 when seat 0 plays policy p0 and seat 1 plays p1 (full enumeration) */
+  function expectedValue(p0, p1) {
+    const policies = [p0, p1];
+    const missing = new Set();
+    function rec(s) {
+      if (s.stage === "terminal") return returns(s)[0];
+      if (s.stage === "board") {
+        const left = [0, 1, 2, 3, 4, 5].filter((c) => c !== s.priv[0] && c !== s.priv[1]);
+        return left.reduce((t, c) => t + rec(dealBoard(s, c)), 0) / left.length;
+      }
+      const key = infosetKey(s, s.player), probs = policies[s.player][key];
+      if (!probs) { missing.add(key); return 0; }
+      return legalActions(s).reduce((t, a) => t + probs[a] * rec(apply(s, a)), 0);
+    }
+    let total = 0, n = 0;
+    for (let c0 = 0; c0 < 6; c0++) for (let c1 = 0; c1 < 6; c1++) {
+      if (c0 === c1) continue;
+      total += rec(newState(c0, c1)); n++;
+    }
+    return { value: total / n, missing: Array.from(missing) };
+  }
+
+  const api = { RANKS, BET, FOLD, CALL, RAISE, rank, toCall, newState, legalActions, apply,
+                dealBoard, returns, score, infosetKey, randomDeal, sampleAction, expectedValue };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.LeducEngine = api;
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
+const DATA = {"policies":{"CFR+":{"J:":[0.0,0.92759,0.07241],"J:c":[0.0,0.70094,0.29906],"J:cc/Q":[0.0,0.80613,0.19387],"J:cc/Qc":[0.0,0.92857,0.07143],"J:cc/Qcr":[1.0,0.0,0.0],"J:cc/Qcrr":[1.0,0.0,0.0],"J:cc/Qr":[0.96429,0.0,0.03571],"J:cc/Qrr":[1.0,0.0,0.0],"J:cc/K":[0.0,0.92452,0.07548],"J:cc/Kc":[0.0,0.99264,0.00736],"J:cc/Kcr":[1.0,0.0,0.0],"J:cc/Kcrr":[0.99999,1e-05,0.0],"J:cc/Kr":[1.0,0.0,0.0],"J:cc/Krr":[1.0,0.0,0.0],"J:cr":[0.94623,0.03548,0.01829],"J:crc/Q":[0.0,0.00664,0.99336],"J:crc/Qc":[0.0,0.61625,0.38375],"J:crc/Qcr":[0.02023,0.00021,0.97956],"J:crc/Qcrr":[0.99998,2e-05,0.0],"J:crc/Qr":[0.86343,0.0,0.13657],"J:crc/Qrr":[1.0,0.0,0.0],"J:crc/K":[0.0,0.96763,0.03237],"J:crc/Kc":[0.0,0.44087,0.55913],"J:crc/Kcr":[0.99995,0.0,5e-05],"J:crc/Kcrr":[1.0,0.0,0.0],"J:crc/Kr":[0.98694,0.0,0.01305],"J:crc/Krr":[0.99999,1e-05,0.0],"J:crr":[0.0,1.0,0.0],"J:crrc/Q":[0.0,0.99997,3e-05],"J:crrc/Qc":[0.0,0.96265,0.03735],"J:crrc/Qcr":[0.79113,0.0,0.20887],"J:crrc/Qcrr":[0.99998,2e-05,0.0],"J:crrc/Qr":[0.88648,0.0,0.11352],"J:crrc/Qrr":[0.98096,0.01904,0.0],"J:crrc/K":[0.0,4e-05,0.99996],"J:crrc/Kc":[0.0,0.47558,0.52442],"J:crrc/Kcr":[0.00813,0.00813,0.98374],"J:crrc/Kcrr":[1.0,0.0,0.0],"J:crrc/Kr":[0.78887,0.0,0.21113],"J:crrc/Krr":[1.0,0.0,0.0],"J:r":[0.81911,0.12579,0.0551],"J:rc/Q":[0.0,0.00013,0.99987],"J:rc/Qc":[0.0,0.00022,0.99978],"J:rc/Qcr":[0.90694,0.002,0.09106],"J:rc/Qcrr":[1.0,0.0,0.0],"J:rc/Qr":[1.0,0.0,0.0],"J:rc/Qrr":[1.0,0.0,0.0],"J:rc/K":[0.0,8e-05,0.99992],"J:rc/Kc":[0.0,0.62032,0.37968],"J:rc/Kcr":[0.18642,0.00543,0.80815],"J:rc/Kcrr":[1.0,0.0,0.0],"J:rc/Kr":[0.63176,0.0,0.36824],"J:rc/Krr":[1.0,0.0,0.0],"J:rr":[2e-05,0.99998,0.0],"J:rrc/Q":[0.0,0.87684,0.12316],"J:rrc/Qc":[0.0,0.99979,0.00021],"J:rrc/Qcr":[0.99998,0.0,2e-05],"J:rrc/Qcrr":[0.9951,0.0049,0.0],"J:rrc/Qr":[0.57253,0.0,0.42747],"J:rrc/Qrr":[1.0,0.0,0.0],"J:rrc/K":[0.0,0.43962,0.56038],"J:rrc/Kc":[0.0,4e-05,0.99996],"J:rrc/Kcr":[0.00134,0.0,0.99866],"J:rrc/Kcrr":[1.0,0.0,0.0],"J:rrc/Kr":[0.68872,0.0,0.31128],"J:rrc/Krr":[1.0,0.0,0.0],"Q:c":[0.0,0.1502,0.8498],"J:cc/J":[0.0,0.90782,0.09218],"Q:cc/Jc":[0.0,0.99999,1e-05],"J:cc/Jcr":[0.0,0.20531,0.79469],"Q:cc/Jcrr":[0.96655,0.03345,0.0],"Q:cc/Jr":[1.0,0.0,0.0],"J:cc/Jrr":[0.0,1.0,0.0],"Q:cc/Qc":[0.0,0.0,1.0],"Q:cc/Qcrr":[0.0,1.0,0.0],"Q:cc/Qr":[0.0,0.08435,0.91565],"Q:cc/Kc":[0.0,0.68313,0.31687],"Q:cc/Kcrr":[0.0,1.0,0.0],"Q:cc/Kr":[0.27491,0.72507,2e-05],"J:crc/J":[0.0,0.00916,0.99084],"Q:crc/Jc":[0.0,0.45895,0.54105],"J:crc/Jcr":[2e-05,0.0003,0.99968],"Q:crc/Jcrr":[0.99838,0.00162,0.0],"Q:crc/Jr":[1.0,0.0,0.0],"J:crc/Jrr":[0.0,1.0,0.0],"Q:crc/Qc":[0.0,0.0,1.0],"Q:crc/Qcrr":[0.0,1.0,0.0],"Q:crc/Qr":[0.0,0.0,1.0],"Q:crc/Kc":[0.0,0.74281,0.25719],"Q:crc/Kcrr":[0.99978,0.00022,0.0],"Q:crc/Kr":[0.55524,0.44471,5e-05],"Q:crr":[0.0,1.0,0.0],"J:crrc/J":[0.0,0.00041,0.99959],"Q:crrc/Jc":[0.0,1.0,0.0],"J:crrc/Jcr":[0.00088,0.00088,0.99825],"Q:crrc/Jcrr":[0.48572,0.51428,0.0],"Q:crrc/Jr":[0.98023,0.0,0.01977],"J:crrc/Jrr":[0.0,1.0,0.0],"Q:crrc/Qc":[0.0,0.0,1.0],"Q:crrc/Qcrr":[0.0,1.0,0.0],"Q:crrc/Qr":[0.0,0.38113,0.61887],"Q:crrc/Kc":[0.0,0.86754,0.13246],"Q:crrc/Kcrr":[0.4537,0.5463,0.0],"Q:crrc/Kr":[0.72057,0.27942,1e-05],"Q:r":[5e-05,0.62883,0.37112],"J:rc/J":[0.0,0.00026,0.99974],"Q:rc/Jc":[0.0,0.99999,1e-05],"J:rc/Jcr":[0.00098,0.00098,0.99804],"Q:rc/Jcrr":[0.98324,0.01676,0.0],"Q:rc/Jr":[0.98088,0.0,0.01912],"J:rc/Jrr":[0.0,1.0,0.0],"Q:rc/Qc":[0.0,0.0,1.0],"Q:rc/Qcrr":[0.0,1.0,0.0],"Q:rc/Qr":[0.0,0.22212,0.77788],"Q:rc/Kc":[0.0,0.62238,0.37762],"Q:rc/Kcrr":[0.99973,0.00027,0.0],"Q:rc/Kr":[0.69366,0.30634,0.0],"J:rrc/J":[0.0,0.00012,0.99988],"Q:rrc/Jc":[0.0,1.0,0.0],"J:rrc/Jcr":[0.0011,0.0011,0.9978],"Q:rrc/Jcrr":[0.5,0.5,0.0],"Q:rrc/Jr":[0.99998,0.0,2e-05],"J:rrc/Jrr":[0.0,1.0,0.0],"Q:rrc/Qc":[0.0,0.0,1.0],"Q:rrc/Qcrr":[0.0,1.0,0.0],"Q:rrc/Qr":[0.0,0.0,1.0],"Q:rrc/Kc":[0.0,0.57449,0.42551],"Q:rrc/Kcrr":[0.94805,0.05195,0.0],"Q:rrc/Kr":[0.49636,0.50364,1e-05],"K:c":[0.0,1e-05,0.99999],"K:cc/Jc":[0.0,0.98891,0.01109],"K:cc/Jcrr":[0.17678,0.82322,0.0],"K:cc/Jr":[0.93634,0.05854,0.00512],"K:cc/Qc":[0.0,0.98849,0.01151],"K:cc/Qcrr":[0.17034,0.82966,0.0],"K:cc/Qr":[0.1704,0.78821,0.04138],"K:cc/Kc":[0.0,0.00392,0.99608],"K:cc/Kcrr":[0.00197,0.99803,0.0],"K:cc/Kr":[0.01307,0.04166,0.94527],"K:crc/Jc":[0.0,0.86217,0.13783],"K:crc/Jcrr":[0.00022,0.99978,0.0],"K:crc/Jr":[0.26337,0.73663,1e-05],"K:crc/Qc":[0.0,0.63209,0.36791],"K:crc/Qcrr":[0.94584,0.05416,0.0],"K:crc/Qr":[0.57836,0.42164,0.0],"K:crc/Kc":[0.0,0.0,1.0],"K:crc/Kcrr":[0.0,1.0,0.0],"K:crc/Kr":[0.0,0.0,1.0],"K:crr":[0.0,1.0,0.0],"K:crrc/Jc":[0.0,0.50053,0.49947],"K:crrc/Jcrr":[0.24747,0.75253,0.0],"K:crrc/Jr":[0.18489,0.76448,0.05063],"K:crrc/Qc":[0.0,0.3827,0.6173],"K:crrc/Qcrr":[0.60813,0.39187,0.0],"K:crrc/Qr":[0.32777,0.60478,0.06745],"K:crrc/Kc":[0.0,0.0,1.0],"K:crrc/Kcrr":[0.0,1.0,0.0],"K:crrc/Kr":[0.0,0.30219,0.69781],"K:r":[0.0,0.41691,0.58309],"K:rc/Jc":[0.0,0.56139,0.43861],"K:rc/Jcrr":[0.28652,0.71348,0.0],"K:rc/Jr":[0.24814,0.72791,0.02395],"K:rc/Qc":[0.0,0.99999,1e-05],"K:rc/Qcrr":[0.65416,0.34584,0.0],"K:rc/Qr":[0.69832,0.30167,0.0],"K:rc/Kc":[0.0,0.0,1.0],"K:rc/Kcrr":[0.0,1.0,0.0],"K:rc/Kr":[0.0,0.0,1.0],"K:rrc/Jc":[0.0,0.58077,0.41923],"K:rrc/Jcrr":[0.06767,0.93233,0.0],"K:rrc/Jr":[0.07552,0.88254,0.04194],"K:rrc/Qc":[0.0,0.47939,0.52061],"K:rrc/Qcrr":[0.52221,0.47779,0.0],"K:rrc/Qr":[0.37995,0.53466,0.08539],"K:rrc/Kc":[0.0,0.0,1.0],"K:rrc/Kcrr":[0.0,1.0,0.0],"K:rrc/Kr":[0.0,0.30094,0.69906],"Q:":[0.0,0.25798,0.74202],"Q:cc/J":[0.0,0.99999,1e-05],"J:cc/Jc":[0.0,0.0,1.0],"Q:cc/Jcr":[1.0,0.0,0.0],"J:cc/Jcrr":[0.0,1.0,0.0],"J:cc/Jr":[0.0,0.3481,0.6519],"Q:cc/Jrr":[0.98752,0.01248,0.0],"Q:cc/Q":[0.0,0.47719,0.52281],"Q:cc/Qcr":[0.0,0.20001,0.79999],"Q:cc/Qrr":[0.0,1.0,0.0],"Q:cc/K":[0.0,0.41567,0.58433],"Q:cc/Kcr":[0.00016,0.65053,0.34931],"Q:cc/Krr":[0.0915,0.9085,0.0],"Q:cr":[0.00016,0.84476,0.15508],"Q:crc/J":[0.0,0.97007,0.02993],"J:crc/Jc":[0.0,0.0,1.0],"Q:crc/Jcr":[0.99929,0.0,0.00071],"J:crc/Jcrr":[0.0,1.0,0.0],"J:crc/Jr":[0.0,0.0,1.0],"Q:crc/Jrr":[1.0,0.0,0.0],"Q:crc/Q":[0.0,0.00885,0.99115],"Q:crc/Qcr":[0.0,3e-05,0.99997],"Q:crc/Qrr":[0.0,1.0,0.0],"Q:crc/K":[0.0,0.98952,0.01048],"Q:crc/Kcr":[0.44453,0.55547,0.0],"Q:crc/Krr":[0.99978,0.00022,0.0],"Q:crrc/J":[0.0,0.99488,0.00512],"J:crrc/Jc":[0.0,0.0,1.0],"Q:crrc/Jcr":[0.99998,0.0,1e-05],"J:crrc/Jcrr":[0.0,1.0,0.0],"J:crrc/Jr":[0.0,0.00226,0.99774],"Q:crrc/Jrr":[0.99995,5e-05,0.0],"Q:crrc/Q":[0.0,0.99968,0.00032],"Q:crrc/Qcr":[0.0,0.0,1.0],"Q:crrc/Qrr":[0.00072,0.99928,0.0],"Q:crrc/K":[0.0,0.0003,0.9997],"Q:crrc/Kcr":[0.26275,0.67521,0.06204],"Q:crrc/Krr":[0.99598,0.00402,0.0],"Q:rc/J":[0.0,0.99267,0.00733],"J:rc/Jc":[0.0,0.0,1.0],"Q:rc/Jcr":[1.0,0.0,0.0],"J:rc/Jcrr":[0.0,1.0,0.0],"J:rc/Jr":[0.0,0.0,1.0],"Q:rc/Jrr":[0.99999,1e-05,0.0],"Q:rc/Q":[0.0,0.51204,0.48796],"Q:rc/Qcr":[0.0,0.0,1.0],"Q:rc/Qrr":[0.0,1.0,0.0],"Q:rc/K":[0.0,0.56156,0.43844],"Q:rc/Kcr":[0.47021,0.52894,0.00085],"Q:rc/Krr":[0.79656,0.20344,0.0],"Q:rr":[0.0,1.0,0.0],"Q:rrc/J":[0.0,1.0,0.0],"J:rrc/Jc":[0.0,0.0,1.0],"Q:rrc/Jcr":[1.0,0.0,0.0],"J:rrc/Jcrr":[0.0,1.0,0.0],"J:rrc/Jr":[0.0,0.0,1.0],"Q:rrc/Jrr":[0.98326,0.01674,0.0],"Q:rrc/Q":[0.0,0.00012,0.99988],"Q:rrc/Qcr":[0.0001,0.0001,0.99979],"Q:rrc/Qrr":[0.0,1.0,0.0],"Q:rrc/K":[0.0,0.87238,0.12762],"Q:rrc/Kcr":[0.70731,0.29269,0.0],"Q:rrc/Krr":[0.99999,1e-05,0.0],"K:":[0.0,0.24774,0.75226],"K:cc/J":[0.0,1.0,0.0],"K:cc/Jcr":[1.0,0.0,0.0],"K:cc/Jrr":[0.53721,0.46279,0.0],"K:cc/Q":[0.0,1.0,0.0],"K:cc/Qcr":[0.58078,0.41922,0.0],"K:cc/Qrr":[0.59625,0.40375,0.0],"K:cc/K":[0.0,2e-05,0.99998],"K:cc/Kcr":[0.00413,0.00413,0.99175],"K:cc/Krr":[0.0,1.0,0.0],"K:cr":[0.0,0.31864,0.68136],"K:crc/J":[0.0,0.99999,1e-05],"K:crc/Jcr":[0.0,0.99999,1e-05],"K:crc/Jrr":[0.22972,0.77028,0.0],"K:crc/Q":[0.0,0.11255,0.88745],"K:crc/Qcr":[0.45178,0.54819,3e-05],"K:crc/Qrr":[0.99999,1e-05,0.0],"K:crc/K":[0.0,0.91076,0.08924],"K:crc/Kcr":[0.0,0.0,1.0],"K:crc/Krr":[0.0,1.0,0.0],"K:crrc/J":[0.0,0.92642,0.07358],"K:crrc/Jcr":[0.0,0.99999,1e-05],"K:crrc/Jrr":[0.60592,0.39408,0.0],"K:crrc/Q":[0.0,0.99995,5e-05],"K:crrc/Qcr":[0.31209,0.68522,0.00268],"K:crrc/Qrr":[0.49641,0.50359,0.0],"K:crrc/K":[0.0,4e-05,0.99996],"K:crrc/Kcr":[0.00095,0.00095,0.9981],"K:crrc/Krr":[0.0,1.0,0.0],"K:rc/J":[0.0,0.9199,0.0801],"K:rc/Jcr":[4e-05,0.99995,0.0],"K:rc/Jrr":[0.68554,0.31446,0.0],"K:rc/Q":[0.0,1.0,0.0],"K:rc/Qcr":[0.51243,0.48757,0.0],"K:rc/Qrr":[0.49499,0.50501,0.0],"K:rc/K":[0.0,0.1944,0.8056],"K:rc/Kcr":[0.0,0.0,1.0],"K:rc/Krr":[0.0,1.0,0.0],"K:rr":[0.0,1.0,0.0],"K:rrc/J":[0.0,0.92297,0.07703],"K:rrc/Jcr":[0.0,0.99999,1e-05],"K:rrc/Jrr":[0.5551,0.4449,0.0],"K:rrc/Q":[0.0,0.27738,0.72262],"K:rrc/Qcr":[0.00069,0.9992,0.00012],"K:rrc/Qrr":[0.60656,0.39344,0.0],"K:rrc/K":[0.0,0.46501,0.53499],"K:rrc/Kcr":[0.0,0.0,1.0],"K:rrc/Krr":[0.0,1.0,0.0]},"DeepCFR":{"J:":[0.0,0.93135,0.06865],"J:c":[0.0,0.83403,0.16597],"J:cc/Q":[0.0,0.92469,0.07531],"J:cc/Qc":[0.0,0.80672,0.19328],"J:cc/Qcr":[0.94201,0.04397,0.01402],"J:cc/Qcrr":[0.95049,0.04951,0.0],"J:cc/Qr":[0.94919,0.03982,0.01099],"J:cc/Qrr":[0.95719,0.04281,0.0],"J:cc/K":[0.0,0.92109,0.07891],"J:cc/Kc":[0.0,0.95942,0.04058],"J:cc/Kcr":[0.98127,0.01569,0.00304],"J:cc/Kcrr":[0.92532,0.07468,0.0],"J:cc/Kr":[0.96797,0.02883,0.0032],"J:cc/Krr":[0.93294,0.06706,0.0],"J:cr":[0.90984,0.06258,0.02758],"J:crc/Q":[0.0,0.61644,0.38356],"J:crc/Qc":[0.0,0.55878,0.44122],"J:crc/Qcr":[0.96965,0.02142,0.00893],"J:crc/Qcrr":[0.94691,0.05309,0.0],"J:crc/Qr":[0.91833,0.05514,0.02653],"J:crc/Qrr":[0.95782,0.04218,0.0],"J:crc/K":[0.0,0.86391,0.13609],"J:crc/Kc":[0.0,0.16059,0.83941],"J:crc/Kcr":[0.96467,0.02301,0.01232],"J:crc/Kcrr":[0.93945,0.06055,0.0],"J:crc/Kr":[0.85017,0.06631,0.08352],"J:crc/Krr":[0.96879,0.03121,0.0],"J:crr":[0.03847,0.96153,0.0],"J:crrc/Q":[0.0,0.59294,0.40706],"J:crrc/Qc":[0.0,0.7435,0.2565],"J:crrc/Qcr":[0.9366,0.04916,0.01424],"J:crrc/Qcrr":[0.97411,0.02589,0.0],"J:crrc/Qr":[0.8499,0.07399,0.07611],"J:crrc/Qrr":[0.9443,0.0557,0.0],"J:crrc/K":[0.0,0.38981,0.61019],"J:crrc/Kc":[0.0,0.29481,0.70519],"J:crrc/Kcr":[0.94936,0.03856,0.01208],"J:crrc/Kcrr":[0.90286,0.09714,0.0],"J:crrc/Kr":[0.62343,0.14028,0.23629],"J:crrc/Krr":[0.9836,0.0164,0.0],"J:r":[0.69851,0.2175,0.08399],"J:rc/Q":[0.0,0.52199,0.47801],"J:rc/Qc":[0.0,0.65969,0.34031],"J:rc/Qcr":[0.95639,0.0318,0.01181],"J:rc/Qcrr":[0.97215,0.02785,0.0],"J:rc/Qr":[0.95151,0.03238,0.01611],"J:rc/Qrr":[0.95559,0.04441,0.0],"J:rc/K":[0.0,0.27709,0.72291],"J:rc/Kc":[0.0,0.80089,0.19911],"J:rc/Kcr":[0.7891,0.10671,0.10419],"J:rc/Kcrr":[0.89103,0.10897,0.0],"J:rc/Kr":[0.8417,0.07735,0.08095],"J:rc/Krr":[0.84983,0.15017,0.0],"J:rr":[0.102,0.898,0.0],"J:rrc/Q":[0.0,0.48542,0.51458],"J:rrc/Qc":[0.0,0.67945,0.32055],"J:rrc/Qcr":[0.9234,0.04731,0.0293],"J:rrc/Qcrr":[0.93325,0.06675,0.0],"J:rrc/Qr":[0.92293,0.05674,0.02033],"J:rrc/Qrr":[0.90146,0.09854,0.0],"J:rrc/K":[0.0,0.60004,0.39996],"J:rrc/Kc":[0.0,0.07192,0.92808],"J:rrc/Kcr":[0.87415,0.06982,0.05603],"J:rrc/Kcrr":[0.91819,0.08181,0.0],"J:rrc/Kr":[0.33468,0.15506,0.51026],"J:rrc/Krr":[0.90435,0.09565,0.0],"Q:c":[0.0,0.32955,0.67045],"J:cc/J":[0.0,0.8209,0.1791],"Q:cc/Jc":[0.0,0.97305,0.02695],"J:cc/Jcr":[0.0125,0.07216,0.91535],"Q:cc/Jcrr":[0.96109,0.03891,0.0],"Q:cc/Jr":[0.98479,0.01508,0.00013],"J:cc/Jrr":[0.1079,0.8921,0.0],"Q:cc/Qc":[0.0,0.11276,0.88724],"Q:cc/Qcrr":[0.02065,0.97935,0.0],"Q:cc/Qr":[0.0099,0.30265,0.68745],"Q:cc/Kc":[0.0,0.81793,0.18207],"Q:cc/Kcrr":[0.09659,0.90341,0.0],"Q:cc/Kr":[0.41545,0.5254,0.05915],"J:crc/J":[0.0,0.29368,0.70632],"Q:crc/Jc":[0.0,0.82912,0.17088],"J:crc/Jcr":[0.02038,0.09632,0.8833],"Q:crc/Jcrr":[0.88995,0.11005,0.0],"Q:crc/Jr":[0.98221,0.01737,0.00041],"J:crc/Jrr":[0.06551,0.93449,0.0],"Q:crc/Qc":[0.0,0.06983,0.93017],"Q:crc/Qcrr":[0.01233,0.98767,0.0],"Q:crc/Qr":[0.01025,0.26479,0.72496],"Q:crc/Kc":[0.0,0.42709,0.57291],"Q:crc/Kcrr":[0.40234,0.59766,0.0],"Q:crc/Kr":[0.43675,0.48374,0.07951],"Q:crr":[0.01644,0.98356,0.0],"J:crrc/J":[0.0,0.08287,0.91713],"Q:crrc/Jc":[0.0,0.95125,0.04875],"J:crrc/Jcr":[0.01251,0.27123,0.71626],"Q:crrc/Jcrr":[0.95423,0.04577,0.0],"Q:crrc/Jr":[0.9718,0.02695,0.00125],"J:crrc/Jrr":[0.08175,0.91825,0.0],"Q:crrc/Qc":[0.0,0.04521,0.95479],"Q:crrc/Qcrr":[0.03546,0.96454,0.0],"Q:crrc/Qr":[0.00061,0.0397,0.95969],"Q:crrc/Kc":[0.0,0.61818,0.38182],"Q:crrc/Kcrr":[0.81731,0.18269,0.0],"Q:crrc/Kr":[0.53773,0.3839,0.07837],"Q:r":[0.17565,0.58257,0.24178],"J:rc/J":[0.0,0.09913,0.90087],"Q:rc/Jc":[0.0,0.95439,0.04561],"J:rc/Jcr":[0.00142,0.07225,0.92633],"Q:rc/Jcrr":[0.95598,0.04402,0.0],"Q:rc/Jr":[0.98778,0.01193,0.00029],"J:rc/Jrr":[0.02911,0.97089,0.0],"Q:rc/Qc":[0.0,0.0692,0.9308],"Q:rc/Qcrr":[0.03554,0.96446,0.0],"Q:rc/Qr":[0.01247,0.17303,0.8145],"Q:rc/Kc":[0.0,0.76791,0.23209],"Q:rc/Kcrr":[0.40141,0.59859,0.0],"Q:rc/Kr":[0.54356,0.39301,0.06343],"J:rrc/J":[0.0,0.18869,0.81131],"Q:rrc/Jc":[0.0,0.83093,0.16907],"J:rrc/Jcr":[0.00321,0.10279,0.894],"Q:rrc/Jcrr":[0.84215,0.15785,0.0],"Q:rrc/Jr":[0.95349,0.04472,0.00178],"J:rrc/Jrr":[0.02097,0.97903,0.0],"Q:rrc/Qc":[0.0,0.04278,0.95722],"Q:rrc/Qcrr":[0.03924,0.96076,0.0],"Q:rrc/Qr":[0.0051,0.1265,0.8684],"Q:rrc/Kc":[0.0,0.27966,0.72034],"Q:rrc/Kcrr":[0.88103,0.11897,0.0],"Q:rrc/Kr":[0.66381,0.28282,0.05336],"K:c":[0.0,0.06004,0.93996],"K:cc/Jc":[0.0,0.86537,0.13463],"K:cc/Jcrr":[0.44815,0.55185,0.0],"K:cc/Jr":[0.8634,0.13435,0.00225],"K:cc/Qc":[0.0,0.86205,0.13795],"K:cc/Qcrr":[0.76637,0.23363,0.0],"K:cc/Qr":[0.38758,0.58728,0.02514],"K:cc/Kc":[0.0,0.0737,0.9263],"K:cc/Kcrr":[0.07498,0.92502,0.0],"K:cc/Kr":[0.00446,0.1133,0.88224],"K:crc/Jc":[0.0,0.90579,0.09421],"K:crc/Jcrr":[0.02081,0.97919,0.0],"K:crc/Jr":[0.28689,0.70128,0.01184],"K:crc/Qc":[0.0,0.9108,0.0892],"K:crc/Qcrr":[0.15448,0.84552,0.0],"K:crc/Qr":[0.46837,0.51385,0.01778],"K:crc/Kc":[0.0,0.02089,0.97911],"K:crc/Kcrr":[0.01421,0.98579,0.0],"K:crc/Kr":[0.00692,0.13758,0.8555],"K:crr":[0.00253,0.99747,0.0],"K:crrc/Jc":[0.0,0.35372,0.64628],"K:crrc/Jcrr":[0.01158,0.98842,0.0],"K:crrc/Jr":[0.01708,0.71076,0.27215],"K:crrc/Qc":[0.0,0.65576,0.34424],"K:crrc/Qcrr":[0.72121,0.27879,0.0],"K:crrc/Qr":[0.31313,0.49774,0.18912],"K:crrc/Kc":[0.0,0.03938,0.96062],"K:crrc/Kcrr":[0.01796,0.98204,0.0],"K:crrc/Kr":[0.01654,0.34586,0.6376],"K:r":[0.00741,0.38222,0.61037],"K:rc/Jc":[0.0,0.27922,0.72078],"K:rc/Jcrr":[0.06877,0.93123,0.0],"K:rc/Jr":[0.2084,0.70342,0.08819],"K:rc/Qc":[0.0,0.62431,0.37569],"K:rc/Qcrr":[0.87929,0.12071,0.0],"K:rc/Qr":[0.50445,0.45503,0.04051],"K:rc/Kc":[0.0,0.03777,0.96223],"K:rc/Kcrr":[0.05954,0.94046,0.0],"K:rc/Kr":[0.00094,0.04191,0.95715],"K:rrc/Jc":[0.0,0.56131,0.43869],"K:rrc/Jcrr":[0.00282,0.99718,0.0],"K:rrc/Jr":[0.01921,0.92842,0.05237],"K:rrc/Qc":[0.0,0.56645,0.43355],"K:rrc/Qcrr":[0.14609,0.85391,0.0],"K:rrc/Qr":[0.32367,0.61632,0.06],"K:rrc/Kc":[0.0,0.03368,0.96632],"K:rrc/Kcrr":[0.00711,0.99289,0.0],"K:rrc/Kr":[0.00312,0.25671,0.74017],"Q:":[0.0,0.39811,0.60189],"Q:cc/J":[0.0,0.99631,0.00369],"J:cc/Jc":[0.0,0.18017,0.81983],"Q:cc/Jcr":[0.98729,0.01261,0.0001],"J:cc/Jcrr":[0.02569,0.97431,0.0],"J:cc/Jr":[0.03017,0.1489,0.82093],"Q:cc/Jrr":[0.99151,0.00849,0.0],"Q:cc/Q":[0.0,0.79419,0.20581],"Q:cc/Qcr":[0.00678,0.31868,0.67453],"Q:cc/Qrr":[0.04726,0.95274,0.0],"Q:cc/K":[0.0,0.87644,0.12356],"Q:cc/Kcr":[0.13537,0.56565,0.29898],"Q:cc/Krr":[0.35529,0.64471,0.0],"Q:cr":[0.33173,0.35465,0.31362],"Q:crc/J":[0.0,0.98623,0.01377],"J:crc/Jc":[0.0,0.01802,0.98198],"Q:crc/Jcr":[0.98897,0.01087,0.00016],"J:crc/Jcrr":[0.02967,0.97033,0.0],"J:crc/Jr":[0.00602,0.07452,0.91945],"Q:crc/Jrr":[0.99044,0.00956,0.0],"Q:crc/Q":[0.0,0.11546,0.88454],"Q:crc/Qcr":[0.00412,0.1205,0.87538],"Q:crc/Qrr":[0.03922,0.96078,0.0],"Q:crc/K":[0.0,0.90448,0.09552],"Q:crc/Kcr":[0.41746,0.47387,0.10867],"Q:crc/Krr":[0.75027,0.24973,0.0],"Q:crrc/J":[0.0,0.97693,0.02307],"J:crrc/Jc":[0.0,0.02197,0.97803],"Q:crrc/Jcr":[0.98733,0.01256,0.00012],"J:crrc/Jcrr":[0.01377,0.98623,0.0],"J:crrc/Jr":[0.00201,0.03794,0.96004],"Q:crrc/Jrr":[0.98639,0.01361,0.0],"Q:crrc/Q":[0.0,0.03547,0.96453],"Q:crrc/Qcr":[0.0014,0.12325,0.87535],"Q:crrc/Qrr":[0.04808,0.95192,0.0],"Q:crrc/K":[0.0,0.6892,0.3108],"Q:crrc/Kcr":[0.47032,0.45333,0.07635],"Q:crrc/Krr":[0.86218,0.13782,0.0],"Q:rc/J":[0.0,0.98571,0.01429],"J:rc/Jc":[0.0,0.02359,0.97641],"Q:rc/Jcr":[0.97839,0.02114,0.00047],"J:rc/Jcrr":[0.01318,0.98682,0.0],"J:rc/Jr":[0.00243,0.03633,0.96124],"Q:rc/Jrr":[0.98614,0.01386,0.0],"Q:rc/Q":[0.0,0.38169,0.61831],"Q:rc/Qcr":[0.00191,0.13848,0.8596],"Q:rc/Qrr":[0.06404,0.93596,0.0],"Q:rc/K":[0.0,0.61465,0.38535],"Q:rc/Kcr":[0.2965,0.58576,0.11774],"Q:rc/Krr":[0.83383,0.16617,0.0],"Q:rr":[0.04079,0.95921,0.0],"Q:rrc/J":[0.0,0.98146,0.01854],"J:rrc/Jc":[0.0,0.01755,0.98245],"Q:rrc/Jcr":[0.97108,0.02786,0.00106],"J:rrc/Jcrr":[0.01048,0.98952,0.0],"J:rrc/Jr":[0.00168,0.07463,0.92369],"Q:rrc/Jrr":[0.95669,0.04331,0.0],"Q:rrc/Q":[0.0,0.07203,0.92797],"Q:rrc/Qcr":[0.00302,0.08584,0.91114],"Q:rrc/Qrr":[0.04103,0.95897,0.0],"Q:rrc/K":[0.0,0.82057,0.17943],"Q:rrc/Kcr":[0.69615,0.25446,0.04939],"Q:rrc/Krr":[0.9481,0.0519,0.0],"K:":[0.0,0.23813,0.76187],"K:cc/J":[0.0,0.99584,0.00416],"K:cc/Jcr":[0.9457,0.05381,0.00048],"K:cc/Jrr":[0.84016,0.15984,0.0],"K:cc/Q":[0.0,0.97792,0.02208],"K:cc/Qcr":[0.57821,0.40355,0.01824],"K:cc/Qrr":[0.58886,0.41114,0.0],"K:cc/K":[0.0,0.1353,0.8647],"K:cc/Kcr":[0.00387,0.0481,0.94803],"K:cc/Krr":[0.05834,0.94166,0.0],"K:cr":[0.01144,0.23074,0.75782],"K:crc/J":[0.0,0.98258,0.01742],"K:crc/Jcr":[0.19145,0.79633,0.01222],"K:crc/Jrr":[0.40719,0.59281,0.0],"K:crc/Q":[0.0,0.81804,0.18196],"K:crc/Qcr":[0.34102,0.61986,0.03912],"K:crc/Qrr":[0.67855,0.32145,0.0],"K:crc/K":[0.0,0.28161,0.71839],"K:crc/Kcr":[0.00395,0.10628,0.88977],"K:crc/Krr":[0.14142,0.85858,0.0],"K:crrc/J":[0.0,0.90516,0.09484],"K:crrc/Jcr":[0.03359,0.90499,0.06142],"K:crrc/Jrr":[0.07564,0.92436,0.0],"K:crrc/Q":[0.0,0.7562,0.2438],"K:crrc/Qcr":[0.12735,0.72718,0.14547],"K:crrc/Qrr":[0.39004,0.60996,0.0],"K:crrc/K":[0.0,0.14696,0.85304],"K:crrc/Kcr":[0.00375,0.17436,0.82189],"K:crrc/Krr":[0.08114,0.91886,0.0],"K:rc/J":[0.0,0.9736,0.0264],"K:rc/Jcr":[0.18981,0.78892,0.02128],"K:rc/Jrr":[0.23958,0.76042,0.0],"K:rc/Q":[0.0,0.93831,0.06169],"K:rc/Qcr":[0.50407,0.47039,0.02554],"K:rc/Qrr":[0.70103,0.29897,0.0],"K:rc/K":[0.0,0.06344,0.93656],"K:rc/Kcr":[0.00335,0.08296,0.91369],"K:rc/Krr":[0.02938,0.97062,0.0],"K:rr":[0.00117,0.99883,0.0],"K:rrc/J":[0.0,0.88778,0.11222],"K:rrc/Jcr":[0.01203,0.9287,0.05928],"K:rrc/Jrr":[0.03561,0.96439,0.0],"K:rrc/Q":[0.0,0.58817,0.41183],"K:rrc/Qcr":[0.20658,0.71136,0.08207],"K:rrc/Qrr":[0.30589,0.69411,0.0],"K:rrc/K":[0.0,0.47515,0.52485],"K:rrc/Kcr":[0.00097,0.20658,0.79245],"K:rrc/Krr":[0.018,0.982,0.0]},"TAG":{"J:":[0.0,1.0,0.0],"J:c":[0.0,1.0,0.0],"J:cc/Q":[0.0,1.0,0.0],"J:cc/Qc":[0.0,1.0,0.0],"J:cc/Qcr":[1.0,0.0,0.0],"J:cc/Qcrr":[1.0,0.0,0.0],"J:cc/Qr":[1.0,0.0,0.0],"J:cc/Qrr":[1.0,0.0,0.0],"J:cc/K":[0.0,1.0,0.0],"J:cc/Kc":[0.0,1.0,0.0],"J:cc/Kcr":[1.0,0.0,0.0],"J:cc/Kcrr":[1.0,0.0,0.0],"J:cc/Kr":[1.0,0.0,0.0],"J:cc/Krr":[1.0,0.0,0.0],"J:cr":[1.0,0.0,0.0],"J:crc/Q":[0.0,1.0,0.0],"J:crc/Qc":[0.0,1.0,0.0],"J:crc/Qcr":[1.0,0.0,0.0],"J:crc/Qcrr":[1.0,0.0,0.0],"J:crc/Qr":[1.0,0.0,0.0],"J:crc/Qrr":[1.0,0.0,0.0],"J:crc/K":[0.0,1.0,0.0],"J:crc/Kc":[0.0,1.0,0.0],"J:crc/Kcr":[1.0,0.0,0.0],"J:crc/Kcrr":[1.0,0.0,0.0],"J:crc/Kr":[1.0,0.0,0.0],"J:crc/Krr":[1.0,0.0,0.0],"J:crr":[1.0,0.0,0.0],"J:crrc/Q":[0.0,1.0,0.0],"J:crrc/Qc":[0.0,1.0,0.0],"J:crrc/Qcr":[1.0,0.0,0.0],"J:crrc/Qcrr":[1.0,0.0,0.0],"J:crrc/Qr":[1.0,0.0,0.0],"J:crrc/Qrr":[1.0,0.0,0.0],"J:crrc/K":[0.0,1.0,0.0],"J:crrc/Kc":[0.0,1.0,0.0],"J:crrc/Kcr":[1.0,0.0,0.0],"J:crrc/Kcrr":[1.0,0.0,0.0],"J:crrc/Kr":[1.0,0.0,0.0],"J:crrc/Krr":[1.0,0.0,0.0],"J:r":[1.0,0.0,0.0],"J:rc/Q":[0.0,1.0,0.0],"J:rc/Qc":[0.0,1.0,0.0],"J:rc/Qcr":[1.0,0.0,0.0],"J:rc/Qcrr":[1.0,0.0,0.0],"J:rc/Qr":[1.0,0.0,0.0],"J:rc/Qrr":[1.0,0.0,0.0],"J:rc/K":[0.0,1.0,0.0],"J:rc/Kc":[0.0,1.0,0.0],"J:rc/Kcr":[1.0,0.0,0.0],"J:rc/Kcrr":[1.0,0.0,0.0],"J:rc/Kr":[1.0,0.0,0.0],"J:rc/Krr":[1.0,0.0,0.0],"J:rr":[1.0,0.0,0.0],"J:rrc/Q":[0.0,1.0,0.0],"J:rrc/Qc":[0.0,1.0,0.0],"J:rrc/Qcr":[1.0,0.0,0.0],"J:rrc/Qcrr":[1.0,0.0,0.0],"J:rrc/Qr":[1.0,0.0,0.0],"J:rrc/Qrr":[1.0,0.0,0.0],"J:rrc/K":[0.0,1.0,0.0],"J:rrc/Kc":[0.0,1.0,0.0],"J:rrc/Kcr":[1.0,0.0,0.0],"J:rrc/Kcrr":[1.0,0.0,0.0],"J:rrc/Kr":[1.0,0.0,0.0],"J:rrc/Krr":[1.0,0.0,0.0],"Q:c":[0.0,0.0,1.0],"J:cc/J":[0.0,0.0,1.0],"Q:cc/Jc":[0.0,1.0,0.0],"J:cc/Jcr":[0.0,0.0,1.0],"Q:cc/Jcrr":[0.0,1.0,0.0],"Q:cc/Jr":[0.0,1.0,0.0],"J:cc/Jrr":[0.0,1.0,0.0],"Q:cc/Qc":[0.0,0.0,1.0],"Q:cc/Qcrr":[0.0,1.0,0.0],"Q:cc/Qr":[0.0,0.0,1.0],"Q:cc/Kc":[0.0,1.0,0.0],"Q:cc/Kcrr":[0.0,1.0,0.0],"Q:cc/Kr":[0.0,1.0,0.0],"J:crc/J":[0.0,0.0,1.0],"Q:crc/Jc":[0.0,1.0,0.0],"J:crc/Jcr":[0.0,0.0,1.0],"Q:crc/Jcrr":[0.0,1.0,0.0],"Q:crc/Jr":[0.0,1.0,0.0],"J:crc/Jrr":[0.0,1.0,0.0],"Q:crc/Qc":[0.0,0.0,1.0],"Q:crc/Qcrr":[0.0,1.0,0.0],"Q:crc/Qr":[0.0,0.0,1.0],"Q:crc/Kc":[0.0,1.0,0.0],"Q:crc/Kcrr":[0.0,1.0,0.0],"Q:crc/Kr":[0.0,1.0,0.0],"Q:crr":[0.0,1.0,0.0],"J:crrc/J":[0.0,0.0,1.0],"Q:crrc/Jc":[0.0,1.0,0.0],"J:crrc/Jcr":[0.0,0.0,1.0],"Q:crrc/Jcrr":[0.0,1.0,0.0],"Q:crrc/Jr":[0.0,1.0,0.0],"J:crrc/Jrr":[0.0,1.0,0.0],"Q:crrc/Qc":[0.0,0.0,1.0],"Q:crrc/Qcrr":[0.0,1.0,0.0],"Q:crrc/Qr":[0.0,0.0,1.0],"Q:crrc/Kc":[0.0,1.0,0.0],"Q:crrc/Kcrr":[0.0,1.0,0.0],"Q:crrc/Kr":[0.0,1.0,0.0],"Q:r":[0.0,0.0,1.0],"J:rc/J":[0.0,0.0,1.0],"Q:rc/Jc":[0.0,1.0,0.0],"J:rc/Jcr":[0.0,0.0,1.0],"Q:rc/Jcrr":[0.0,1.0,0.0],"Q:rc/Jr":[0.0,1.0,0.0],"J:rc/Jrr":[0.0,1.0,0.0],"Q:rc/Qc":[0.0,0.0,1.0],"Q:rc/Qcrr":[0.0,1.0,0.0],"Q:rc/Qr":[0.0,0.0,1.0],"Q:rc/Kc":[0.0,1.0,0.0],"Q:rc/Kcrr":[0.0,1.0,0.0],"Q:rc/Kr":[0.0,1.0,0.0],"J:rrc/J":[0.0,0.0,1.0],"Q:rrc/Jc":[0.0,1.0,0.0],"J:rrc/Jcr":[0.0,0.0,1.0],"Q:rrc/Jcrr":[0.0,1.0,0.0],"Q:rrc/Jr":[0.0,1.0,0.0],"J:rrc/Jrr":[0.0,1.0,0.0],"Q:rrc/Qc":[0.0,0.0,1.0],"Q:rrc/Qcrr":[0.0,1.0,0.0],"Q:rrc/Qr":[0.0,0.0,1.0],"Q:rrc/Kc":[0.0,1.0,0.0],"Q:rrc/Kcrr":[0.0,1.0,0.0],"Q:rrc/Kr":[0.0,1.0,0.0],"K:c":[0.0,0.0,1.0],"K:cc/Jc":[0.0,0.0,1.0],"K:cc/Jcrr":[0.0,1.0,0.0],"K:cc/Jr":[0.0,0.0,1.0],"K:cc/Qc":[0.0,0.0,1.0],"K:cc/Qcrr":[0.0,1.0,0.0],"K:cc/Qr":[0.0,0.0,1.0],"K:cc/Kc":[0.0,0.0,1.0],"K:cc/Kcrr":[0.0,1.0,0.0],"K:cc/Kr":[0.0,0.0,1.0],"K:crc/Jc":[0.0,0.0,1.0],"K:crc/Jcrr":[0.0,1.0,0.0],"K:crc/Jr":[0.0,0.0,1.0],"K:crc/Qc":[0.0,0.0,1.0],"K:crc/Qcrr":[0.0,1.0,0.0],"K:crc/Qr":[0.0,0.0,1.0],"K:crc/Kc":[0.0,0.0,1.0],"K:crc/Kcrr":[0.0,1.0,0.0],"K:crc/Kr":[0.0,0.0,1.0],"K:crr":[0.0,1.0,0.0],"K:crrc/Jc":[0.0,0.0,1.0],"K:crrc/Jcrr":[0.0,1.0,0.0],"K:crrc/Jr":[0.0,0.0,1.0],"K:crrc/Qc":[0.0,0.0,1.0],"K:crrc/Qcrr":[0.0,1.0,0.0],"K:crrc/Qr":[0.0,0.0,1.0],"K:crrc/Kc":[0.0,0.0,1.0],"K:crrc/Kcrr":[0.0,1.0,0.0],"K:crrc/Kr":[0.0,0.0,1.0],"K:r":[0.0,0.0,1.0],"K:rc/Jc":[0.0,0.0,1.0],"K:rc/Jcrr":[0.0,1.0,0.0],"K:rc/Jr":[0.0,0.0,1.0],"K:rc/Qc":[0.0,0.0,1.0],"K:rc/Qcrr":[0.0,1.0,0.0],"K:rc/Qr":[0.0,0.0,1.0],"K:rc/Kc":[0.0,0.0,1.0],"K:rc/Kcrr":[0.0,1.0,0.0],"K:rc/Kr":[0.0,0.0,1.0],"K:rrc/Jc":[0.0,0.0,1.0],"K:rrc/Jcrr":[0.0,1.0,0.0],"K:rrc/Jr":[0.0,0.0,1.0],"K:rrc/Qc":[0.0,0.0,1.0],"K:rrc/Qcrr":[0.0,1.0,0.0],"K:rrc/Qr":[0.0,0.0,1.0],"K:rrc/Kc":[0.0,0.0,1.0],"K:rrc/Kcrr":[0.0,1.0,0.0],"K:rrc/Kr":[0.0,0.0,1.0],"Q:":[0.0,0.0,1.0],"Q:cc/J":[0.0,1.0,0.0],"J:cc/Jc":[0.0,0.0,1.0],"Q:cc/Jcr":[0.0,1.0,0.0],"J:cc/Jcrr":[0.0,1.0,0.0],"J:cc/Jr":[0.0,0.0,1.0],"Q:cc/Jrr":[0.0,1.0,0.0],"Q:cc/Q":[0.0,0.0,1.0],"Q:cc/Qcr":[0.0,0.0,1.0],"Q:cc/Qrr":[0.0,1.0,0.0],"Q:cc/K":[0.0,1.0,0.0],"Q:cc/Kcr":[0.0,1.0,0.0],"Q:cc/Krr":[0.0,1.0,0.0],"Q:cr":[0.0,0.0,1.0],"Q:crc/J":[0.0,1.0,0.0],"J:crc/Jc":[0.0,0.0,1.0],"Q:crc/Jcr":[0.0,1.0,0.0],"J:crc/Jcrr":[0.0,1.0,0.0],"J:crc/Jr":[0.0,0.0,1.0],"Q:crc/Jrr":[0.0,1.0,0.0],"Q:crc/Q":[0.0,0.0,1.0],"Q:crc/Qcr":[0.0,0.0,1.0],"Q:crc/Qrr":[0.0,1.0,0.0],"Q:crc/K":[0.0,1.0,0.0],"Q:crc/Kcr":[0.0,1.0,0.0],"Q:crc/Krr":[0.0,1.0,0.0],"Q:crrc/J":[0.0,1.0,0.0],"J:crrc/Jc":[0.0,0.0,1.0],"Q:crrc/Jcr":[0.0,1.0,0.0],"J:crrc/Jcrr":[0.0,1.0,0.0],"J:crrc/Jr":[0.0,0.0,1.0],"Q:crrc/Jrr":[0.0,1.0,0.0],"Q:crrc/Q":[0.0,0.0,1.0],"Q:crrc/Qcr":[0.0,0.0,1.0],"Q:crrc/Qrr":[0.0,1.0,0.0],"Q:crrc/K":[0.0,1.0,0.0],"Q:crrc/Kcr":[0.0,1.0,0.0],"Q:crrc/Krr":[0.0,1.0,0.0],"Q:rc/J":[0.0,1.0,0.0],"J:rc/Jc":[0.0,0.0,1.0],"Q:rc/Jcr":[0.0,1.0,0.0],"J:rc/Jcrr":[0.0,1.0,0.0],"J:rc/Jr":[0.0,0.0,1.0],"Q:rc/Jrr":[0.0,1.0,0.0],"Q:rc/Q":[0.0,0.0,1.0],"Q:rc/Qcr":[0.0,0.0,1.0],"Q:rc/Qrr":[0.0,1.0,0.0],"Q:rc/K":[0.0,1.0,0.0],"Q:rc/Kcr":[0.0,1.0,0.0],"Q:rc/Krr":[0.0,1.0,0.0],"Q:rr":[0.0,1.0,0.0],"Q:rrc/J":[0.0,1.0,0.0],"J:rrc/Jc":[0.0,0.0,1.0],"Q:rrc/Jcr":[0.0,1.0,0.0],"J:rrc/Jcrr":[0.0,1.0,0.0],"J:rrc/Jr":[0.0,0.0,1.0],"Q:rrc/Jrr":[0.0,1.0,0.0],"Q:rrc/Q":[0.0,0.0,1.0],"Q:rrc/Qcr":[0.0,0.0,1.0],"Q:rrc/Qrr":[0.0,1.0,0.0],"Q:rrc/K":[0.0,1.0,0.0],"Q:rrc/Kcr":[0.0,1.0,0.0],"Q:rrc/Krr":[0.0,1.0,0.0],"K:":[0.0,0.0,1.0],"K:cc/J":[0.0,0.0,1.0],"K:cc/Jcr":[0.0,0.0,1.0],"K:cc/Jrr":[0.0,1.0,0.0],"K:cc/Q":[0.0,0.0,1.0],"K:cc/Qcr":[0.0,0.0,1.0],"K:cc/Qrr":[0.0,1.0,0.0],"K:cc/K":[0.0,0.0,1.0],"K:cc/Kcr":[0.0,0.0,1.0],"K:cc/Krr":[0.0,1.0,0.0],"K:cr":[0.0,0.0,1.0],"K:crc/J":[0.0,0.0,1.0],"K:crc/Jcr":[0.0,0.0,1.0],"K:crc/Jrr":[0.0,1.0,0.0],"K:crc/Q":[0.0,0.0,1.0],"K:crc/Qcr":[0.0,0.0,1.0],"K:crc/Qrr":[0.0,1.0,0.0],"K:crc/K":[0.0,0.0,1.0],"K:crc/Kcr":[0.0,0.0,1.0],"K:crc/Krr":[0.0,1.0,0.0],"K:crrc/J":[0.0,0.0,1.0],"K:crrc/Jcr":[0.0,0.0,1.0],"K:crrc/Jrr":[0.0,1.0,0.0],"K:crrc/Q":[0.0,0.0,1.0],"K:crrc/Qcr":[0.0,0.0,1.0],"K:crrc/Qrr":[0.0,1.0,0.0],"K:crrc/K":[0.0,0.0,1.0],"K:crrc/Kcr":[0.0,0.0,1.0],"K:crrc/Krr":[0.0,1.0,0.0],"K:rc/J":[0.0,0.0,1.0],"K:rc/Jcr":[0.0,0.0,1.0],"K:rc/Jrr":[0.0,1.0,0.0],"K:rc/Q":[0.0,0.0,1.0],"K:rc/Qcr":[0.0,0.0,1.0],"K:rc/Qrr":[0.0,1.0,0.0],"K:rc/K":[0.0,0.0,1.0],"K:rc/Kcr":[0.0,0.0,1.0],"K:rc/Krr":[0.0,1.0,0.0],"K:rr":[0.0,1.0,0.0],"K:rrc/J":[0.0,0.0,1.0],"K:rrc/Jcr":[0.0,0.0,1.0],"K:rrc/Jrr":[0.0,1.0,0.0],"K:rrc/Q":[0.0,0.0,1.0],"K:rrc/Qcr":[0.0,0.0,1.0],"K:rrc/Qrr":[0.0,1.0,0.0],"K:rrc/K":[0.0,0.0,1.0],"K:rrc/Kcr":[0.0,0.0,1.0],"K:rrc/Krr":[0.0,1.0,0.0]},"AlwaysRaise":{"J:":[0.0,0.0,1.0],"J:c":[0.0,0.0,1.0],"J:cc/Q":[0.0,0.0,1.0],"J:cc/Qc":[0.0,0.0,1.0],"J:cc/Qcr":[0.0,0.0,1.0],"J:cc/Qcrr":[0.0,1.0,0.0],"J:cc/Qr":[0.0,0.0,1.0],"J:cc/Qrr":[0.0,1.0,0.0],"J:cc/K":[0.0,0.0,1.0],"J:cc/Kc":[0.0,0.0,1.0],"J:cc/Kcr":[0.0,0.0,1.0],"J:cc/Kcrr":[0.0,1.0,0.0],"J:cc/Kr":[0.0,0.0,1.0],"J:cc/Krr":[0.0,1.0,0.0],"J:cr":[0.0,0.0,1.0],"J:crc/Q":[0.0,0.0,1.0],"J:crc/Qc":[0.0,0.0,1.0],"J:crc/Qcr":[0.0,0.0,1.0],"J:crc/Qcrr":[0.0,1.0,0.0],"J:crc/Qr":[0.0,0.0,1.0],"J:crc/Qrr":[0.0,1.0,0.0],"J:crc/K":[0.0,0.0,1.0],"J:crc/Kc":[0.0,0.0,1.0],"J:crc/Kcr":[0.0,0.0,1.0],"J:crc/Kcrr":[0.0,1.0,0.0],"J:crc/Kr":[0.0,0.0,1.0],"J:crc/Krr":[0.0,1.0,0.0],"J:crr":[0.0,1.0,0.0],"J:crrc/Q":[0.0,0.0,1.0],"J:crrc/Qc":[0.0,0.0,1.0],"J:crrc/Qcr":[0.0,0.0,1.0],"J:crrc/Qcrr":[0.0,1.0,0.0],"J:crrc/Qr":[0.0,0.0,1.0],"J:crrc/Qrr":[0.0,1.0,0.0],"J:crrc/K":[0.0,0.0,1.0],"J:crrc/Kc":[0.0,0.0,1.0],"J:crrc/Kcr":[0.0,0.0,1.0],"J:crrc/Kcrr":[0.0,1.0,0.0],"J:crrc/Kr":[0.0,0.0,1.0],"J:crrc/Krr":[0.0,1.0,0.0],"J:r":[0.0,0.0,1.0],"J:rc/Q":[0.0,0.0,1.0],"J:rc/Qc":[0.0,0.0,1.0],"J:rc/Qcr":[0.0,0.0,1.0],"J:rc/Qcrr":[0.0,1.0,0.0],"J:rc/Qr":[0.0,0.0,1.0],"J:rc/Qrr":[0.0,1.0,0.0],"J:rc/K":[0.0,0.0,1.0],"J:rc/Kc":[0.0,0.0,1.0],"J:rc/Kcr":[0.0,0.0,1.0],"J:rc/Kcrr":[0.0,1.0,0.0],"J:rc/Kr":[0.0,0.0,1.0],"J:rc/Krr":[0.0,1.0,0.0],"J:rr":[0.0,1.0,0.0],"J:rrc/Q":[0.0,0.0,1.0],"J:rrc/Qc":[0.0,0.0,1.0],"J:rrc/Qcr":[0.0,0.0,1.0],"J:rrc/Qcrr":[0.0,1.0,0.0],"J:rrc/Qr":[0.0,0.0,1.0],"J:rrc/Qrr":[0.0,1.0,0.0],"J:rrc/K":[0.0,0.0,1.0],"J:rrc/Kc":[0.0,0.0,1.0],"J:rrc/Kcr":[0.0,0.0,1.0],"J:rrc/Kcrr":[0.0,1.0,0.0],"J:rrc/Kr":[0.0,0.0,1.0],"J:rrc/Krr":[0.0,1.0,0.0],"Q:c":[0.0,0.0,1.0],"J:cc/J":[0.0,0.0,1.0],"Q:cc/Jc":[0.0,0.0,1.0],"J:cc/Jcr":[0.0,0.0,1.0],"Q:cc/Jcrr":[0.0,1.0,0.0],"Q:cc/Jr":[0.0,0.0,1.0],"J:cc/Jrr":[0.0,1.0,0.0],"Q:cc/Qc":[0.0,0.0,1.0],"Q:cc/Qcrr":[0.0,1.0,0.0],"Q:cc/Qr":[0.0,0.0,1.0],"Q:cc/Kc":[0.0,0.0,1.0],"Q:cc/Kcrr":[0.0,1.0,0.0],"Q:cc/Kr":[0.0,0.0,1.0],"J:crc/J":[0.0,0.0,1.0],"Q:crc/Jc":[0.0,0.0,1.0],"J:crc/Jcr":[0.0,0.0,1.0],"Q:crc/Jcrr":[0.0,1.0,0.0],"Q:crc/Jr":[0.0,0.0,1.0],"J:crc/Jrr":[0.0,1.0,0.0],"Q:crc/Qc":[0.0,0.0,1.0],"Q:crc/Qcrr":[0.0,1.0,0.0],"Q:crc/Qr":[0.0,0.0,1.0],"Q:crc/Kc":[0.0,0.0,1.0],"Q:crc/Kcrr":[0.0,1.0,0.0],"Q:crc/Kr":[0.0,0.0,1.0],"Q:crr":[0.0,1.0,0.0],"J:crrc/J":[0.0,0.0,1.0],"Q:crrc/Jc":[0.0,0.0,1.0],"J:crrc/Jcr":[0.0,0.0,1.0],"Q:crrc/Jcrr":[0.0,1.0,0.0],"Q:crrc/Jr":[0.0,0.0,1.0],"J:crrc/Jrr":[0.0,1.0,0.0],"Q:crrc/Qc":[0.0,0.0,1.0],"Q:crrc/Qcrr":[0.0,1.0,0.0],"Q:crrc/Qr":[0.0,0.0,1.0],"Q:crrc/Kc":[0.0,0.0,1.0],"Q:crrc/Kcrr":[0.0,1.0,0.0],"Q:crrc/Kr":[0.0,0.0,1.0],"Q:r":[0.0,0.0,1.0],"J:rc/J":[0.0,0.0,1.0],"Q:rc/Jc":[0.0,0.0,1.0],"J:rc/Jcr":[0.0,0.0,1.0],"Q:rc/Jcrr":[0.0,1.0,0.0],"Q:rc/Jr":[0.0,0.0,1.0],"J:rc/Jrr":[0.0,1.0,0.0],"Q:rc/Qc":[0.0,0.0,1.0],"Q:rc/Qcrr":[0.0,1.0,0.0],"Q:rc/Qr":[0.0,0.0,1.0],"Q:rc/Kc":[0.0,0.0,1.0],"Q:rc/Kcrr":[0.0,1.0,0.0],"Q:rc/Kr":[0.0,0.0,1.0],"J:rrc/J":[0.0,0.0,1.0],"Q:rrc/Jc":[0.0,0.0,1.0],"J:rrc/Jcr":[0.0,0.0,1.0],"Q:rrc/Jcrr":[0.0,1.0,0.0],"Q:rrc/Jr":[0.0,0.0,1.0],"J:rrc/Jrr":[0.0,1.0,0.0],"Q:rrc/Qc":[0.0,0.0,1.0],"Q:rrc/Qcrr":[0.0,1.0,0.0],"Q:rrc/Qr":[0.0,0.0,1.0],"Q:rrc/Kc":[0.0,0.0,1.0],"Q:rrc/Kcrr":[0.0,1.0,0.0],"Q:rrc/Kr":[0.0,0.0,1.0],"K:c":[0.0,0.0,1.0],"K:cc/Jc":[0.0,0.0,1.0],"K:cc/Jcrr":[0.0,1.0,0.0],"K:cc/Jr":[0.0,0.0,1.0],"K:cc/Qc":[0.0,0.0,1.0],"K:cc/Qcrr":[0.0,1.0,0.0],"K:cc/Qr":[0.0,0.0,1.0],"K:cc/Kc":[0.0,0.0,1.0],"K:cc/Kcrr":[0.0,1.0,0.0],"K:cc/Kr":[0.0,0.0,1.0],"K:crc/Jc":[0.0,0.0,1.0],"K:crc/Jcrr":[0.0,1.0,0.0],"K:crc/Jr":[0.0,0.0,1.0],"K:crc/Qc":[0.0,0.0,1.0],"K:crc/Qcrr":[0.0,1.0,0.0],"K:crc/Qr":[0.0,0.0,1.0],"K:crc/Kc":[0.0,0.0,1.0],"K:crc/Kcrr":[0.0,1.0,0.0],"K:crc/Kr":[0.0,0.0,1.0],"K:crr":[0.0,1.0,0.0],"K:crrc/Jc":[0.0,0.0,1.0],"K:crrc/Jcrr":[0.0,1.0,0.0],"K:crrc/Jr":[0.0,0.0,1.0],"K:crrc/Qc":[0.0,0.0,1.0],"K:crrc/Qcrr":[0.0,1.0,0.0],"K:crrc/Qr":[0.0,0.0,1.0],"K:crrc/Kc":[0.0,0.0,1.0],"K:crrc/Kcrr":[0.0,1.0,0.0],"K:crrc/Kr":[0.0,0.0,1.0],"K:r":[0.0,0.0,1.0],"K:rc/Jc":[0.0,0.0,1.0],"K:rc/Jcrr":[0.0,1.0,0.0],"K:rc/Jr":[0.0,0.0,1.0],"K:rc/Qc":[0.0,0.0,1.0],"K:rc/Qcrr":[0.0,1.0,0.0],"K:rc/Qr":[0.0,0.0,1.0],"K:rc/Kc":[0.0,0.0,1.0],"K:rc/Kcrr":[0.0,1.0,0.0],"K:rc/Kr":[0.0,0.0,1.0],"K:rrc/Jc":[0.0,0.0,1.0],"K:rrc/Jcrr":[0.0,1.0,0.0],"K:rrc/Jr":[0.0,0.0,1.0],"K:rrc/Qc":[0.0,0.0,1.0],"K:rrc/Qcrr":[0.0,1.0,0.0],"K:rrc/Qr":[0.0,0.0,1.0],"K:rrc/Kc":[0.0,0.0,1.0],"K:rrc/Kcrr":[0.0,1.0,0.0],"K:rrc/Kr":[0.0,0.0,1.0],"Q:":[0.0,0.0,1.0],"Q:cc/J":[0.0,0.0,1.0],"J:cc/Jc":[0.0,0.0,1.0],"Q:cc/Jcr":[0.0,0.0,1.0],"J:cc/Jcrr":[0.0,1.0,0.0],"J:cc/Jr":[0.0,0.0,1.0],"Q:cc/Jrr":[0.0,1.0,0.0],"Q:cc/Q":[0.0,0.0,1.0],"Q:cc/Qcr":[0.0,0.0,1.0],"Q:cc/Qrr":[0.0,1.0,0.0],"Q:cc/K":[0.0,0.0,1.0],"Q:cc/Kcr":[0.0,0.0,1.0],"Q:cc/Krr":[0.0,1.0,0.0],"Q:cr":[0.0,0.0,1.0],"Q:crc/J":[0.0,0.0,1.0],"J:crc/Jc":[0.0,0.0,1.0],"Q:crc/Jcr":[0.0,0.0,1.0],"J:crc/Jcrr":[0.0,1.0,0.0],"J:crc/Jr":[0.0,0.0,1.0],"Q:crc/Jrr":[0.0,1.0,0.0],"Q:crc/Q":[0.0,0.0,1.0],"Q:crc/Qcr":[0.0,0.0,1.0],"Q:crc/Qrr":[0.0,1.0,0.0],"Q:crc/K":[0.0,0.0,1.0],"Q:crc/Kcr":[0.0,0.0,1.0],"Q:crc/Krr":[0.0,1.0,0.0],"Q:crrc/J":[0.0,0.0,1.0],"J:crrc/Jc":[0.0,0.0,1.0],"Q:crrc/Jcr":[0.0,0.0,1.0],"J:crrc/Jcrr":[0.0,1.0,0.0],"J:crrc/Jr":[0.0,0.0,1.0],"Q:crrc/Jrr":[0.0,1.0,0.0],"Q:crrc/Q":[0.0,0.0,1.0],"Q:crrc/Qcr":[0.0,0.0,1.0],"Q:crrc/Qrr":[0.0,1.0,0.0],"Q:crrc/K":[0.0,0.0,1.0],"Q:crrc/Kcr":[0.0,0.0,1.0],"Q:crrc/Krr":[0.0,1.0,0.0],"Q:rc/J":[0.0,0.0,1.0],"J:rc/Jc":[0.0,0.0,1.0],"Q:rc/Jcr":[0.0,0.0,1.0],"J:rc/Jcrr":[0.0,1.0,0.0],"J:rc/Jr":[0.0,0.0,1.0],"Q:rc/Jrr":[0.0,1.0,0.0],"Q:rc/Q":[0.0,0.0,1.0],"Q:rc/Qcr":[0.0,0.0,1.0],"Q:rc/Qrr":[0.0,1.0,0.0],"Q:rc/K":[0.0,0.0,1.0],"Q:rc/Kcr":[0.0,0.0,1.0],"Q:rc/Krr":[0.0,1.0,0.0],"Q:rr":[0.0,1.0,0.0],"Q:rrc/J":[0.0,0.0,1.0],"J:rrc/Jc":[0.0,0.0,1.0],"Q:rrc/Jcr":[0.0,0.0,1.0],"J:rrc/Jcrr":[0.0,1.0,0.0],"J:rrc/Jr":[0.0,0.0,1.0],"Q:rrc/Jrr":[0.0,1.0,0.0],"Q:rrc/Q":[0.0,0.0,1.0],"Q:rrc/Qcr":[0.0,0.0,1.0],"Q:rrc/Qrr":[0.0,1.0,0.0],"Q:rrc/K":[0.0,0.0,1.0],"Q:rrc/Kcr":[0.0,0.0,1.0],"Q:rrc/Krr":[0.0,1.0,0.0],"K:":[0.0,0.0,1.0],"K:cc/J":[0.0,0.0,1.0],"K:cc/Jcr":[0.0,0.0,1.0],"K:cc/Jrr":[0.0,1.0,0.0],"K:cc/Q":[0.0,0.0,1.0],"K:cc/Qcr":[0.0,0.0,1.0],"K:cc/Qrr":[0.0,1.0,0.0],"K:cc/K":[0.0,0.0,1.0],"K:cc/Kcr":[0.0,0.0,1.0],"K:cc/Krr":[0.0,1.0,0.0],"K:cr":[0.0,0.0,1.0],"K:crc/J":[0.0,0.0,1.0],"K:crc/Jcr":[0.0,0.0,1.0],"K:crc/Jrr":[0.0,1.0,0.0],"K:crc/Q":[0.0,0.0,1.0],"K:crc/Qcr":[0.0,0.0,1.0],"K:crc/Qrr":[0.0,1.0,0.0],"K:crc/K":[0.0,0.0,1.0],"K:crc/Kcr":[0.0,0.0,1.0],"K:crc/Krr":[0.0,1.0,0.0],"K:crrc/J":[0.0,0.0,1.0],"K:crrc/Jcr":[0.0,0.0,1.0],"K:crrc/Jrr":[0.0,1.0,0.0],"K:crrc/Q":[0.0,0.0,1.0],"K:crrc/Qcr":[0.0,0.0,1.0],"K:crrc/Qrr":[0.0,1.0,0.0],"K:crrc/K":[0.0,0.0,1.0],"K:crrc/Kcr":[0.0,0.0,1.0],"K:crrc/Krr":[0.0,1.0,0.0],"K:rc/J":[0.0,0.0,1.0],"K:rc/Jcr":[0.0,0.0,1.0],"K:rc/Jrr":[0.0,1.0,0.0],"K:rc/Q":[0.0,0.0,1.0],"K:rc/Qcr":[0.0,0.0,1.0],"K:rc/Qrr":[0.0,1.0,0.0],"K:rc/K":[0.0,0.0,1.0],"K:rc/Kcr":[0.0,0.0,1.0],"K:rc/Krr":[0.0,1.0,0.0],"K:rr":[0.0,1.0,0.0],"K:rrc/J":[0.0,0.0,1.0],"K:rrc/Jcr":[0.0,0.0,1.0],"K:rrc/Jrr":[0.0,1.0,0.0],"K:rrc/Q":[0.0,0.0,1.0],"K:rrc/Qcr":[0.0,0.0,1.0],"K:rrc/Qrr":[0.0,1.0,0.0],"K:rrc/K":[0.0,0.0,1.0],"K:rrc/Kcr":[0.0,0.0,1.0],"K:rrc/Krr":[0.0,1.0,0.0]},"AlwaysCall":{"J:":[0.0,1.0,0.0],"J:c":[0.0,1.0,0.0],"J:cc/Q":[0.0,1.0,0.0],"J:cc/Qc":[0.0,1.0,0.0],"J:cc/Qcr":[0.0,1.0,0.0],"J:cc/Qcrr":[0.0,1.0,0.0],"J:cc/Qr":[0.0,1.0,0.0],"J:cc/Qrr":[0.0,1.0,0.0],"J:cc/K":[0.0,1.0,0.0],"J:cc/Kc":[0.0,1.0,0.0],"J:cc/Kcr":[0.0,1.0,0.0],"J:cc/Kcrr":[0.0,1.0,0.0],"J:cc/Kr":[0.0,1.0,0.0],"J:cc/Krr":[0.0,1.0,0.0],"J:cr":[0.0,1.0,0.0],"J:crc/Q":[0.0,1.0,0.0],"J:crc/Qc":[0.0,1.0,0.0],"J:crc/Qcr":[0.0,1.0,0.0],"J:crc/Qcrr":[0.0,1.0,0.0],"J:crc/Qr":[0.0,1.0,0.0],"J:crc/Qrr":[0.0,1.0,0.0],"J:crc/K":[0.0,1.0,0.0],"J:crc/Kc":[0.0,1.0,0.0],"J:crc/Kcr":[0.0,1.0,0.0],"J:crc/Kcrr":[0.0,1.0,0.0],"J:crc/Kr":[0.0,1.0,0.0],"J:crc/Krr":[0.0,1.0,0.0],"J:crr":[0.0,1.0,0.0],"J:crrc/Q":[0.0,1.0,0.0],"J:crrc/Qc":[0.0,1.0,0.0],"J:crrc/Qcr":[0.0,1.0,0.0],"J:crrc/Qcrr":[0.0,1.0,0.0],"J:crrc/Qr":[0.0,1.0,0.0],"J:crrc/Qrr":[0.0,1.0,0.0],"J:crrc/K":[0.0,1.0,0.0],"J:crrc/Kc":[0.0,1.0,0.0],"J:crrc/Kcr":[0.0,1.0,0.0],"J:crrc/Kcrr":[0.0,1.0,0.0],"J:crrc/Kr":[0.0,1.0,0.0],"J:crrc/Krr":[0.0,1.0,0.0],"J:r":[0.0,1.0,0.0],"J:rc/Q":[0.0,1.0,0.0],"J:rc/Qc":[0.0,1.0,0.0],"J:rc/Qcr":[0.0,1.0,0.0],"J:rc/Qcrr":[0.0,1.0,0.0],"J:rc/Qr":[0.0,1.0,0.0],"J:rc/Qrr":[0.0,1.0,0.0],"J:rc/K":[0.0,1.0,0.0],"J:rc/Kc":[0.0,1.0,0.0],"J:rc/Kcr":[0.0,1.0,0.0],"J:rc/Kcrr":[0.0,1.0,0.0],"J:rc/Kr":[0.0,1.0,0.0],"J:rc/Krr":[0.0,1.0,0.0],"J:rr":[0.0,1.0,0.0],"J:rrc/Q":[0.0,1.0,0.0],"J:rrc/Qc":[0.0,1.0,0.0],"J:rrc/Qcr":[0.0,1.0,0.0],"J:rrc/Qcrr":[0.0,1.0,0.0],"J:rrc/Qr":[0.0,1.0,0.0],"J:rrc/Qrr":[0.0,1.0,0.0],"J:rrc/K":[0.0,1.0,0.0],"J:rrc/Kc":[0.0,1.0,0.0],"J:rrc/Kcr":[0.0,1.0,0.0],"J:rrc/Kcrr":[0.0,1.0,0.0],"J:rrc/Kr":[0.0,1.0,0.0],"J:rrc/Krr":[0.0,1.0,0.0],"Q:c":[0.0,1.0,0.0],"J:cc/J":[0.0,1.0,0.0],"Q:cc/Jc":[0.0,1.0,0.0],"J:cc/Jcr":[0.0,1.0,0.0],"Q:cc/Jcrr":[0.0,1.0,0.0],"Q:cc/Jr":[0.0,1.0,0.0],"J:cc/Jrr":[0.0,1.0,0.0],"Q:cc/Qc":[0.0,1.0,0.0],"Q:cc/Qcrr":[0.0,1.0,0.0],"Q:cc/Qr":[0.0,1.0,0.0],"Q:cc/Kc":[0.0,1.0,0.0],"Q:cc/Kcrr":[0.0,1.0,0.0],"Q:cc/Kr":[0.0,1.0,0.0],"J:crc/J":[0.0,1.0,0.0],"Q:crc/Jc":[0.0,1.0,0.0],"J:crc/Jcr":[0.0,1.0,0.0],"Q:crc/Jcrr":[0.0,1.0,0.0],"Q:crc/Jr":[0.0,1.0,0.0],"J:crc/Jrr":[0.0,1.0,0.0],"Q:crc/Qc":[0.0,1.0,0.0],"Q:crc/Qcrr":[0.0,1.0,0.0],"Q:crc/Qr":[0.0,1.0,0.0],"Q:crc/Kc":[0.0,1.0,0.0],"Q:crc/Kcrr":[0.0,1.0,0.0],"Q:crc/Kr":[0.0,1.0,0.0],"Q:crr":[0.0,1.0,0.0],"J:crrc/J":[0.0,1.0,0.0],"Q:crrc/Jc":[0.0,1.0,0.0],"J:crrc/Jcr":[0.0,1.0,0.0],"Q:crrc/Jcrr":[0.0,1.0,0.0],"Q:crrc/Jr":[0.0,1.0,0.0],"J:crrc/Jrr":[0.0,1.0,0.0],"Q:crrc/Qc":[0.0,1.0,0.0],"Q:crrc/Qcrr":[0.0,1.0,0.0],"Q:crrc/Qr":[0.0,1.0,0.0],"Q:crrc/Kc":[0.0,1.0,0.0],"Q:crrc/Kcrr":[0.0,1.0,0.0],"Q:crrc/Kr":[0.0,1.0,0.0],"Q:r":[0.0,1.0,0.0],"J:rc/J":[0.0,1.0,0.0],"Q:rc/Jc":[0.0,1.0,0.0],"J:rc/Jcr":[0.0,1.0,0.0],"Q:rc/Jcrr":[0.0,1.0,0.0],"Q:rc/Jr":[0.0,1.0,0.0],"J:rc/Jrr":[0.0,1.0,0.0],"Q:rc/Qc":[0.0,1.0,0.0],"Q:rc/Qcrr":[0.0,1.0,0.0],"Q:rc/Qr":[0.0,1.0,0.0],"Q:rc/Kc":[0.0,1.0,0.0],"Q:rc/Kcrr":[0.0,1.0,0.0],"Q:rc/Kr":[0.0,1.0,0.0],"J:rrc/J":[0.0,1.0,0.0],"Q:rrc/Jc":[0.0,1.0,0.0],"J:rrc/Jcr":[0.0,1.0,0.0],"Q:rrc/Jcrr":[0.0,1.0,0.0],"Q:rrc/Jr":[0.0,1.0,0.0],"J:rrc/Jrr":[0.0,1.0,0.0],"Q:rrc/Qc":[0.0,1.0,0.0],"Q:rrc/Qcrr":[0.0,1.0,0.0],"Q:rrc/Qr":[0.0,1.0,0.0],"Q:rrc/Kc":[0.0,1.0,0.0],"Q:rrc/Kcrr":[0.0,1.0,0.0],"Q:rrc/Kr":[0.0,1.0,0.0],"K:c":[0.0,1.0,0.0],"K:cc/Jc":[0.0,1.0,0.0],"K:cc/Jcrr":[0.0,1.0,0.0],"K:cc/Jr":[0.0,1.0,0.0],"K:cc/Qc":[0.0,1.0,0.0],"K:cc/Qcrr":[0.0,1.0,0.0],"K:cc/Qr":[0.0,1.0,0.0],"K:cc/Kc":[0.0,1.0,0.0],"K:cc/Kcrr":[0.0,1.0,0.0],"K:cc/Kr":[0.0,1.0,0.0],"K:crc/Jc":[0.0,1.0,0.0],"K:crc/Jcrr":[0.0,1.0,0.0],"K:crc/Jr":[0.0,1.0,0.0],"K:crc/Qc":[0.0,1.0,0.0],"K:crc/Qcrr":[0.0,1.0,0.0],"K:crc/Qr":[0.0,1.0,0.0],"K:crc/Kc":[0.0,1.0,0.0],"K:crc/Kcrr":[0.0,1.0,0.0],"K:crc/Kr":[0.0,1.0,0.0],"K:crr":[0.0,1.0,0.0],"K:crrc/Jc":[0.0,1.0,0.0],"K:crrc/Jcrr":[0.0,1.0,0.0],"K:crrc/Jr":[0.0,1.0,0.0],"K:crrc/Qc":[0.0,1.0,0.0],"K:crrc/Qcrr":[0.0,1.0,0.0],"K:crrc/Qr":[0.0,1.0,0.0],"K:crrc/Kc":[0.0,1.0,0.0],"K:crrc/Kcrr":[0.0,1.0,0.0],"K:crrc/Kr":[0.0,1.0,0.0],"K:r":[0.0,1.0,0.0],"K:rc/Jc":[0.0,1.0,0.0],"K:rc/Jcrr":[0.0,1.0,0.0],"K:rc/Jr":[0.0,1.0,0.0],"K:rc/Qc":[0.0,1.0,0.0],"K:rc/Qcrr":[0.0,1.0,0.0],"K:rc/Qr":[0.0,1.0,0.0],"K:rc/Kc":[0.0,1.0,0.0],"K:rc/Kcrr":[0.0,1.0,0.0],"K:rc/Kr":[0.0,1.0,0.0],"K:rrc/Jc":[0.0,1.0,0.0],"K:rrc/Jcrr":[0.0,1.0,0.0],"K:rrc/Jr":[0.0,1.0,0.0],"K:rrc/Qc":[0.0,1.0,0.0],"K:rrc/Qcrr":[0.0,1.0,0.0],"K:rrc/Qr":[0.0,1.0,0.0],"K:rrc/Kc":[0.0,1.0,0.0],"K:rrc/Kcrr":[0.0,1.0,0.0],"K:rrc/Kr":[0.0,1.0,0.0],"Q:":[0.0,1.0,0.0],"Q:cc/J":[0.0,1.0,0.0],"J:cc/Jc":[0.0,1.0,0.0],"Q:cc/Jcr":[0.0,1.0,0.0],"J:cc/Jcrr":[0.0,1.0,0.0],"J:cc/Jr":[0.0,1.0,0.0],"Q:cc/Jrr":[0.0,1.0,0.0],"Q:cc/Q":[0.0,1.0,0.0],"Q:cc/Qcr":[0.0,1.0,0.0],"Q:cc/Qrr":[0.0,1.0,0.0],"Q:cc/K":[0.0,1.0,0.0],"Q:cc/Kcr":[0.0,1.0,0.0],"Q:cc/Krr":[0.0,1.0,0.0],"Q:cr":[0.0,1.0,0.0],"Q:crc/J":[0.0,1.0,0.0],"J:crc/Jc":[0.0,1.0,0.0],"Q:crc/Jcr":[0.0,1.0,0.0],"J:crc/Jcrr":[0.0,1.0,0.0],"J:crc/Jr":[0.0,1.0,0.0],"Q:crc/Jrr":[0.0,1.0,0.0],"Q:crc/Q":[0.0,1.0,0.0],"Q:crc/Qcr":[0.0,1.0,0.0],"Q:crc/Qrr":[0.0,1.0,0.0],"Q:crc/K":[0.0,1.0,0.0],"Q:crc/Kcr":[0.0,1.0,0.0],"Q:crc/Krr":[0.0,1.0,0.0],"Q:crrc/J":[0.0,1.0,0.0],"J:crrc/Jc":[0.0,1.0,0.0],"Q:crrc/Jcr":[0.0,1.0,0.0],"J:crrc/Jcrr":[0.0,1.0,0.0],"J:crrc/Jr":[0.0,1.0,0.0],"Q:crrc/Jrr":[0.0,1.0,0.0],"Q:crrc/Q":[0.0,1.0,0.0],"Q:crrc/Qcr":[0.0,1.0,0.0],"Q:crrc/Qrr":[0.0,1.0,0.0],"Q:crrc/K":[0.0,1.0,0.0],"Q:crrc/Kcr":[0.0,1.0,0.0],"Q:crrc/Krr":[0.0,1.0,0.0],"Q:rc/J":[0.0,1.0,0.0],"J:rc/Jc":[0.0,1.0,0.0],"Q:rc/Jcr":[0.0,1.0,0.0],"J:rc/Jcrr":[0.0,1.0,0.0],"J:rc/Jr":[0.0,1.0,0.0],"Q:rc/Jrr":[0.0,1.0,0.0],"Q:rc/Q":[0.0,1.0,0.0],"Q:rc/Qcr":[0.0,1.0,0.0],"Q:rc/Qrr":[0.0,1.0,0.0],"Q:rc/K":[0.0,1.0,0.0],"Q:rc/Kcr":[0.0,1.0,0.0],"Q:rc/Krr":[0.0,1.0,0.0],"Q:rr":[0.0,1.0,0.0],"Q:rrc/J":[0.0,1.0,0.0],"J:rrc/Jc":[0.0,1.0,0.0],"Q:rrc/Jcr":[0.0,1.0,0.0],"J:rrc/Jcrr":[0.0,1.0,0.0],"J:rrc/Jr":[0.0,1.0,0.0],"Q:rrc/Jrr":[0.0,1.0,0.0],"Q:rrc/Q":[0.0,1.0,0.0],"Q:rrc/Qcr":[0.0,1.0,0.0],"Q:rrc/Qrr":[0.0,1.0,0.0],"Q:rrc/K":[0.0,1.0,0.0],"Q:rrc/Kcr":[0.0,1.0,0.0],"Q:rrc/Krr":[0.0,1.0,0.0],"K:":[0.0,1.0,0.0],"K:cc/J":[0.0,1.0,0.0],"K:cc/Jcr":[0.0,1.0,0.0],"K:cc/Jrr":[0.0,1.0,0.0],"K:cc/Q":[0.0,1.0,0.0],"K:cc/Qcr":[0.0,1.0,0.0],"K:cc/Qrr":[0.0,1.0,0.0],"K:cc/K":[0.0,1.0,0.0],"K:cc/Kcr":[0.0,1.0,0.0],"K:cc/Krr":[0.0,1.0,0.0],"K:cr":[0.0,1.0,0.0],"K:crc/J":[0.0,1.0,0.0],"K:crc/Jcr":[0.0,1.0,0.0],"K:crc/Jrr":[0.0,1.0,0.0],"K:crc/Q":[0.0,1.0,0.0],"K:crc/Qcr":[0.0,1.0,0.0],"K:crc/Qrr":[0.0,1.0,0.0],"K:crc/K":[0.0,1.0,0.0],"K:crc/Kcr":[0.0,1.0,0.0],"K:crc/Krr":[0.0,1.0,0.0],"K:crrc/J":[0.0,1.0,0.0],"K:crrc/Jcr":[0.0,1.0,0.0],"K:crrc/Jrr":[0.0,1.0,0.0],"K:crrc/Q":[0.0,1.0,0.0],"K:crrc/Qcr":[0.0,1.0,0.0],"K:crrc/Qrr":[0.0,1.0,0.0],"K:crrc/K":[0.0,1.0,0.0],"K:crrc/Kcr":[0.0,1.0,0.0],"K:crrc/Krr":[0.0,1.0,0.0],"K:rc/J":[0.0,1.0,0.0],"K:rc/Jcr":[0.0,1.0,0.0],"K:rc/Jrr":[0.0,1.0,0.0],"K:rc/Q":[0.0,1.0,0.0],"K:rc/Qcr":[0.0,1.0,0.0],"K:rc/Qrr":[0.0,1.0,0.0],"K:rc/K":[0.0,1.0,0.0],"K:rc/Kcr":[0.0,1.0,0.0],"K:rc/Krr":[0.0,1.0,0.0],"K:rr":[0.0,1.0,0.0],"K:rrc/J":[0.0,1.0,0.0],"K:rrc/Jcr":[0.0,1.0,0.0],"K:rrc/Jrr":[0.0,1.0,0.0],"K:rrc/Q":[0.0,1.0,0.0],"K:rrc/Qcr":[0.0,1.0,0.0],"K:rrc/Qrr":[0.0,1.0,0.0],"K:rrc/K":[0.0,1.0,0.0],"K:rrc/Kcr":[0.0,1.0,0.0],"K:rrc/Krr":[0.0,1.0,0.0]},"Random":{"J:":[0.0,0.5,0.5],"J:c":[0.0,0.5,0.5],"J:cc/Q":[0.0,0.5,0.5],"J:cc/Qc":[0.0,0.5,0.5],"J:cc/Qcr":[0.33333,0.33333,0.33333],"J:cc/Qcrr":[0.5,0.5,0.0],"J:cc/Qr":[0.33333,0.33333,0.33333],"J:cc/Qrr":[0.5,0.5,0.0],"J:cc/K":[0.0,0.5,0.5],"J:cc/Kc":[0.0,0.5,0.5],"J:cc/Kcr":[0.33333,0.33333,0.33333],"J:cc/Kcrr":[0.5,0.5,0.0],"J:cc/Kr":[0.33333,0.33333,0.33333],"J:cc/Krr":[0.5,0.5,0.0],"J:cr":[0.33333,0.33333,0.33333],"J:crc/Q":[0.0,0.5,0.5],"J:crc/Qc":[0.0,0.5,0.5],"J:crc/Qcr":[0.33333,0.33333,0.33333],"J:crc/Qcrr":[0.5,0.5,0.0],"J:crc/Qr":[0.33333,0.33333,0.33333],"J:crc/Qrr":[0.5,0.5,0.0],"J:crc/K":[0.0,0.5,0.5],"J:crc/Kc":[0.0,0.5,0.5],"J:crc/Kcr":[0.33333,0.33333,0.33333],"J:crc/Kcrr":[0.5,0.5,0.0],"J:crc/Kr":[0.33333,0.33333,0.33333],"J:crc/Krr":[0.5,0.5,0.0],"J:crr":[0.5,0.5,0.0],"J:crrc/Q":[0.0,0.5,0.5],"J:crrc/Qc":[0.0,0.5,0.5],"J:crrc/Qcr":[0.33333,0.33333,0.33333],"J:crrc/Qcrr":[0.5,0.5,0.0],"J:crrc/Qr":[0.33333,0.33333,0.33333],"J:crrc/Qrr":[0.5,0.5,0.0],"J:crrc/K":[0.0,0.5,0.5],"J:crrc/Kc":[0.0,0.5,0.5],"J:crrc/Kcr":[0.33333,0.33333,0.33333],"J:crrc/Kcrr":[0.5,0.5,0.0],"J:crrc/Kr":[0.33333,0.33333,0.33333],"J:crrc/Krr":[0.5,0.5,0.0],"J:r":[0.33333,0.33333,0.33333],"J:rc/Q":[0.0,0.5,0.5],"J:rc/Qc":[0.0,0.5,0.5],"J:rc/Qcr":[0.33333,0.33333,0.33333],"J:rc/Qcrr":[0.5,0.5,0.0],"J:rc/Qr":[0.33333,0.33333,0.33333],"J:rc/Qrr":[0.5,0.5,0.0],"J:rc/K":[0.0,0.5,0.5],"J:rc/Kc":[0.0,0.5,0.5],"J:rc/Kcr":[0.33333,0.33333,0.33333],"J:rc/Kcrr":[0.5,0.5,0.0],"J:rc/Kr":[0.33333,0.33333,0.33333],"J:rc/Krr":[0.5,0.5,0.0],"J:rr":[0.5,0.5,0.0],"J:rrc/Q":[0.0,0.5,0.5],"J:rrc/Qc":[0.0,0.5,0.5],"J:rrc/Qcr":[0.33333,0.33333,0.33333],"J:rrc/Qcrr":[0.5,0.5,0.0],"J:rrc/Qr":[0.33333,0.33333,0.33333],"J:rrc/Qrr":[0.5,0.5,0.0],"J:rrc/K":[0.0,0.5,0.5],"J:rrc/Kc":[0.0,0.5,0.5],"J:rrc/Kcr":[0.33333,0.33333,0.33333],"J:rrc/Kcrr":[0.5,0.5,0.0],"J:rrc/Kr":[0.33333,0.33333,0.33333],"J:rrc/Krr":[0.5,0.5,0.0],"Q:c":[0.0,0.5,0.5],"J:cc/J":[0.0,0.5,0.5],"Q:cc/Jc":[0.0,0.5,0.5],"J:cc/Jcr":[0.33333,0.33333,0.33333],"Q:cc/Jcrr":[0.5,0.5,0.0],"Q:cc/Jr":[0.33333,0.33333,0.33333],"J:cc/Jrr":[0.5,0.5,0.0],"Q:cc/Qc":[0.0,0.5,0.5],"Q:cc/Qcrr":[0.5,0.5,0.0],"Q:cc/Qr":[0.33333,0.33333,0.33333],"Q:cc/Kc":[0.0,0.5,0.5],"Q:cc/Kcrr":[0.5,0.5,0.0],"Q:cc/Kr":[0.33333,0.33333,0.33333],"J:crc/J":[0.0,0.5,0.5],"Q:crc/Jc":[0.0,0.5,0.5],"J:crc/Jcr":[0.33333,0.33333,0.33333],"Q:crc/Jcrr":[0.5,0.5,0.0],"Q:crc/Jr":[0.33333,0.33333,0.33333],"J:crc/Jrr":[0.5,0.5,0.0],"Q:crc/Qc":[0.0,0.5,0.5],"Q:crc/Qcrr":[0.5,0.5,0.0],"Q:crc/Qr":[0.33333,0.33333,0.33333],"Q:crc/Kc":[0.0,0.5,0.5],"Q:crc/Kcrr":[0.5,0.5,0.0],"Q:crc/Kr":[0.33333,0.33333,0.33333],"Q:crr":[0.5,0.5,0.0],"J:crrc/J":[0.0,0.5,0.5],"Q:crrc/Jc":[0.0,0.5,0.5],"J:crrc/Jcr":[0.33333,0.33333,0.33333],"Q:crrc/Jcrr":[0.5,0.5,0.0],"Q:crrc/Jr":[0.33333,0.33333,0.33333],"J:crrc/Jrr":[0.5,0.5,0.0],"Q:crrc/Qc":[0.0,0.5,0.5],"Q:crrc/Qcrr":[0.5,0.5,0.0],"Q:crrc/Qr":[0.33333,0.33333,0.33333],"Q:crrc/Kc":[0.0,0.5,0.5],"Q:crrc/Kcrr":[0.5,0.5,0.0],"Q:crrc/Kr":[0.33333,0.33333,0.33333],"Q:r":[0.33333,0.33333,0.33333],"J:rc/J":[0.0,0.5,0.5],"Q:rc/Jc":[0.0,0.5,0.5],"J:rc/Jcr":[0.33333,0.33333,0.33333],"Q:rc/Jcrr":[0.5,0.5,0.0],"Q:rc/Jr":[0.33333,0.33333,0.33333],"J:rc/Jrr":[0.5,0.5,0.0],"Q:rc/Qc":[0.0,0.5,0.5],"Q:rc/Qcrr":[0.5,0.5,0.0],"Q:rc/Qr":[0.33333,0.33333,0.33333],"Q:rc/Kc":[0.0,0.5,0.5],"Q:rc/Kcrr":[0.5,0.5,0.0],"Q:rc/Kr":[0.33333,0.33333,0.33333],"J:rrc/J":[0.0,0.5,0.5],"Q:rrc/Jc":[0.0,0.5,0.5],"J:rrc/Jcr":[0.33333,0.33333,0.33333],"Q:rrc/Jcrr":[0.5,0.5,0.0],"Q:rrc/Jr":[0.33333,0.33333,0.33333],"J:rrc/Jrr":[0.5,0.5,0.0],"Q:rrc/Qc":[0.0,0.5,0.5],"Q:rrc/Qcrr":[0.5,0.5,0.0],"Q:rrc/Qr":[0.33333,0.33333,0.33333],"Q:rrc/Kc":[0.0,0.5,0.5],"Q:rrc/Kcrr":[0.5,0.5,0.0],"Q:rrc/Kr":[0.33333,0.33333,0.33333],"K:c":[0.0,0.5,0.5],"K:cc/Jc":[0.0,0.5,0.5],"K:cc/Jcrr":[0.5,0.5,0.0],"K:cc/Jr":[0.33333,0.33333,0.33333],"K:cc/Qc":[0.0,0.5,0.5],"K:cc/Qcrr":[0.5,0.5,0.0],"K:cc/Qr":[0.33333,0.33333,0.33333],"K:cc/Kc":[0.0,0.5,0.5],"K:cc/Kcrr":[0.5,0.5,0.0],"K:cc/Kr":[0.33333,0.33333,0.33333],"K:crc/Jc":[0.0,0.5,0.5],"K:crc/Jcrr":[0.5,0.5,0.0],"K:crc/Jr":[0.33333,0.33333,0.33333],"K:crc/Qc":[0.0,0.5,0.5],"K:crc/Qcrr":[0.5,0.5,0.0],"K:crc/Qr":[0.33333,0.33333,0.33333],"K:crc/Kc":[0.0,0.5,0.5],"K:crc/Kcrr":[0.5,0.5,0.0],"K:crc/Kr":[0.33333,0.33333,0.33333],"K:crr":[0.5,0.5,0.0],"K:crrc/Jc":[0.0,0.5,0.5],"K:crrc/Jcrr":[0.5,0.5,0.0],"K:crrc/Jr":[0.33333,0.33333,0.33333],"K:crrc/Qc":[0.0,0.5,0.5],"K:crrc/Qcrr":[0.5,0.5,0.0],"K:crrc/Qr":[0.33333,0.33333,0.33333],"K:crrc/Kc":[0.0,0.5,0.5],"K:crrc/Kcrr":[0.5,0.5,0.0],"K:crrc/Kr":[0.33333,0.33333,0.33333],"K:r":[0.33333,0.33333,0.33333],"K:rc/Jc":[0.0,0.5,0.5],"K:rc/Jcrr":[0.5,0.5,0.0],"K:rc/Jr":[0.33333,0.33333,0.33333],"K:rc/Qc":[0.0,0.5,0.5],"K:rc/Qcrr":[0.5,0.5,0.0],"K:rc/Qr":[0.33333,0.33333,0.33333],"K:rc/Kc":[0.0,0.5,0.5],"K:rc/Kcrr":[0.5,0.5,0.0],"K:rc/Kr":[0.33333,0.33333,0.33333],"K:rrc/Jc":[0.0,0.5,0.5],"K:rrc/Jcrr":[0.5,0.5,0.0],"K:rrc/Jr":[0.33333,0.33333,0.33333],"K:rrc/Qc":[0.0,0.5,0.5],"K:rrc/Qcrr":[0.5,0.5,0.0],"K:rrc/Qr":[0.33333,0.33333,0.33333],"K:rrc/Kc":[0.0,0.5,0.5],"K:rrc/Kcrr":[0.5,0.5,0.0],"K:rrc/Kr":[0.33333,0.33333,0.33333],"Q:":[0.0,0.5,0.5],"Q:cc/J":[0.0,0.5,0.5],"J:cc/Jc":[0.0,0.5,0.5],"Q:cc/Jcr":[0.33333,0.33333,0.33333],"J:cc/Jcrr":[0.5,0.5,0.0],"J:cc/Jr":[0.33333,0.33333,0.33333],"Q:cc/Jrr":[0.5,0.5,0.0],"Q:cc/Q":[0.0,0.5,0.5],"Q:cc/Qcr":[0.33333,0.33333,0.33333],"Q:cc/Qrr":[0.5,0.5,0.0],"Q:cc/K":[0.0,0.5,0.5],"Q:cc/Kcr":[0.33333,0.33333,0.33333],"Q:cc/Krr":[0.5,0.5,0.0],"Q:cr":[0.33333,0.33333,0.33333],"Q:crc/J":[0.0,0.5,0.5],"J:crc/Jc":[0.0,0.5,0.5],"Q:crc/Jcr":[0.33333,0.33333,0.33333],"J:crc/Jcrr":[0.5,0.5,0.0],"J:crc/Jr":[0.33333,0.33333,0.33333],"Q:crc/Jrr":[0.5,0.5,0.0],"Q:crc/Q":[0.0,0.5,0.5],"Q:crc/Qcr":[0.33333,0.33333,0.33333],"Q:crc/Qrr":[0.5,0.5,0.0],"Q:crc/K":[0.0,0.5,0.5],"Q:crc/Kcr":[0.33333,0.33333,0.33333],"Q:crc/Krr":[0.5,0.5,0.0],"Q:crrc/J":[0.0,0.5,0.5],"J:crrc/Jc":[0.0,0.5,0.5],"Q:crrc/Jcr":[0.33333,0.33333,0.33333],"J:crrc/Jcrr":[0.5,0.5,0.0],"J:crrc/Jr":[0.33333,0.33333,0.33333],"Q:crrc/Jrr":[0.5,0.5,0.0],"Q:crrc/Q":[0.0,0.5,0.5],"Q:crrc/Qcr":[0.33333,0.33333,0.33333],"Q:crrc/Qrr":[0.5,0.5,0.0],"Q:crrc/K":[0.0,0.5,0.5],"Q:crrc/Kcr":[0.33333,0.33333,0.33333],"Q:crrc/Krr":[0.5,0.5,0.0],"Q:rc/J":[0.0,0.5,0.5],"J:rc/Jc":[0.0,0.5,0.5],"Q:rc/Jcr":[0.33333,0.33333,0.33333],"J:rc/Jcrr":[0.5,0.5,0.0],"J:rc/Jr":[0.33333,0.33333,0.33333],"Q:rc/Jrr":[0.5,0.5,0.0],"Q:rc/Q":[0.0,0.5,0.5],"Q:rc/Qcr":[0.33333,0.33333,0.33333],"Q:rc/Qrr":[0.5,0.5,0.0],"Q:rc/K":[0.0,0.5,0.5],"Q:rc/Kcr":[0.33333,0.33333,0.33333],"Q:rc/Krr":[0.5,0.5,0.0],"Q:rr":[0.5,0.5,0.0],"Q:rrc/J":[0.0,0.5,0.5],"J:rrc/Jc":[0.0,0.5,0.5],"Q:rrc/Jcr":[0.33333,0.33333,0.33333],"J:rrc/Jcrr":[0.5,0.5,0.0],"J:rrc/Jr":[0.33333,0.33333,0.33333],"Q:rrc/Jrr":[0.5,0.5,0.0],"Q:rrc/Q":[0.0,0.5,0.5],"Q:rrc/Qcr":[0.33333,0.33333,0.33333],"Q:rrc/Qrr":[0.5,0.5,0.0],"Q:rrc/K":[0.0,0.5,0.5],"Q:rrc/Kcr":[0.33333,0.33333,0.33333],"Q:rrc/Krr":[0.5,0.5,0.0],"K:":[0.0,0.5,0.5],"K:cc/J":[0.0,0.5,0.5],"K:cc/Jcr":[0.33333,0.33333,0.33333],"K:cc/Jrr":[0.5,0.5,0.0],"K:cc/Q":[0.0,0.5,0.5],"K:cc/Qcr":[0.33333,0.33333,0.33333],"K:cc/Qrr":[0.5,0.5,0.0],"K:cc/K":[0.0,0.5,0.5],"K:cc/Kcr":[0.33333,0.33333,0.33333],"K:cc/Krr":[0.5,0.5,0.0],"K:cr":[0.33333,0.33333,0.33333],"K:crc/J":[0.0,0.5,0.5],"K:crc/Jcr":[0.33333,0.33333,0.33333],"K:crc/Jrr":[0.5,0.5,0.0],"K:crc/Q":[0.0,0.5,0.5],"K:crc/Qcr":[0.33333,0.33333,0.33333],"K:crc/Qrr":[0.5,0.5,0.0],"K:crc/K":[0.0,0.5,0.5],"K:crc/Kcr":[0.33333,0.33333,0.33333],"K:crc/Krr":[0.5,0.5,0.0],"K:crrc/J":[0.0,0.5,0.5],"K:crrc/Jcr":[0.33333,0.33333,0.33333],"K:crrc/Jrr":[0.5,0.5,0.0],"K:crrc/Q":[0.0,0.5,0.5],"K:crrc/Qcr":[0.33333,0.33333,0.33333],"K:crrc/Qrr":[0.5,0.5,0.0],"K:crrc/K":[0.0,0.5,0.5],"K:crrc/Kcr":[0.33333,0.33333,0.33333],"K:crrc/Krr":[0.5,0.5,0.0],"K:rc/J":[0.0,0.5,0.5],"K:rc/Jcr":[0.33333,0.33333,0.33333],"K:rc/Jrr":[0.5,0.5,0.0],"K:rc/Q":[0.0,0.5,0.5],"K:rc/Qcr":[0.33333,0.33333,0.33333],"K:rc/Qrr":[0.5,0.5,0.0],"K:rc/K":[0.0,0.5,0.5],"K:rc/Kcr":[0.33333,0.33333,0.33333],"K:rc/Krr":[0.5,0.5,0.0],"K:rr":[0.5,0.5,0.0],"K:rrc/J":[0.0,0.5,0.5],"K:rrc/Jcr":[0.33333,0.33333,0.33333],"K:rrc/Jrr":[0.5,0.5,0.0],"K:rrc/Q":[0.0,0.5,0.5],"K:rrc/Qcr":[0.33333,0.33333,0.33333],"K:rrc/Qrr":[0.5,0.5,0.0],"K:rrc/K":[0.0,0.5,0.5],"K:rrc/Kcr":[0.33333,0.33333,0.33333],"K:rrc/Krr":[0.5,0.5,0.0]}},"opponents":[{"id":"CFR+","label":"Equilibrium (CFR+)","desc":"Near-Nash strategy from 3,000 CFR+ iterations. Against it, nobody can win more than a tiny fraction of a chip per hand in the long run.","exploitability":3.2386031476164256e-05,"edge":0.0},{"id":"DeepCFR","label":"Neural network (Deep CFR)","desc":"A policy learned by neural networks through self-play. Strong, but a perfect opponent could still beat it by a measurable margin.","exploitability":0.1471223750336834,"edge":0.045470412557234885},{"id":"TAG","label":"Tight-aggressive bot","desc":"Rule-based: raises strong hands, calls with medium ones, folds weak ones to a bet.","exploitability":0.9666666666666668,"edge":0.12943773602543315},{"id":"AlwaysRaise","label":"Always-Raise bot","desc":"Raises whenever it can. Very exploitable: try calling down with good hands.","exploitability":2.366666666666667,"edge":0.3346243072490039},{"id":"AlwaysCall","label":"Always-Call bot","desc":"Never folds and never raises, so bluffing against it is pointless.","exploitability":1.4666666666666668,"edge":0.6330435074220013},{"id":"Random","label":"Random bot","desc":"Picks uniformly among its legal moves.","exploitability":2.373611111111112,"edge":0.707178774231787}]};
+</script>
+<script>
+(function () {
+  "use strict";
+  const E = window.LeducEngine, D = DATA;
+  const $ = (id) => document.getElementById(id);
+  const SUITS = ["♠", "♥"];
+  const cardText = (c) => E.RANKS[E.rank(c)] + SUITS[c & 1];
+  const COACH_ID = "CFR+";
+
+  let session, hand = null, timer = null;
+
+  /* ---------- rendering helpers ---------- */
+  function cardHTML(c, mode) {
+    if (mode === "back") return '<div class="card back" aria-label="Hidden card"></div>';
+    if (mode === "empty") return '<div class="card empty" aria-label="No public card yet"></div>';
+    return '<div class="card' + (c & 1 ? " red" : "") + '" aria-label="' + cardText(c) + '">' +
+           '<span class="r">' + E.RANKS[E.rank(c)] + '</span><span class="s">' + SUITS[c & 1] + "</span></div>";
+  }
+  const pct = (x) => Math.round(x * 100) + "%";
+  const money = (x) => (x > 0 ? "+" : "") + x;
+  function actionName(a, toCall) {
+    if (a === 0) return "Fold";
+    if (a === 1) return toCall > 0 ? "Call" : "Check";
+    return toCall > 0 ? "Raise" : "Bet";
+  }
+  function spotText(ctx) {
+    let t = "Round " + (ctx.rnd + 1);
+    if (ctx.board !== null) t += ", board " + cardText(ctx.board);
+    if (ctx.toCall > 0) t += ", facing a " + (ctx.raises >= 2 ? "raise" : "bet");
+    else t += ctx.acted > 0 ? ", after a check" : ", first to act";
+    return t;
+  }
+  function barsHTML(probs, legal, ctx, chosen) {
+    const cls = ["f", "c", "r"];
+    return '<div class="bars">' + legal.map((a) =>
+      '<div class="bar' + (a === chosen ? " chosen" : "") + '"><span class="lab">' + actionName(a, ctx.toCall) +
+      '</span><span class="track"><span class="fill ' + cls[a] + '" style="width:' + Math.round(probs[a] * 100) +
+      '%"></span></span><span>' + pct(probs[a]) + "</span></div>").join("") + "</div>";
+  }
+
+  /* ---------- session / hand flow ---------- */
+  function newSession() {
+    clearTimeout(timer);
+    session = { hands: 0, total: 0, cum: [0], startSeat: Math.random() < 0.5 ? 0 : 1, pending: null, pairs: [] };
+    hand = null;
+    $("review").hidden = true;
+    renderStats();
+    nextHand();
+  }
+
+  function nextHand() {
+    clearTimeout(timer);
+    let deal, seat, pair = null;
+    if ($("dup").checked) {
+      if (session.pending) {                         // second half of a pair: same cards by seat, seats swapped
+        pair = session.pending; session.pending = null;
+        deal = pair.deal; seat = 1 - pair.seat;
+      } else {
+        deal = E.randomDeal(); seat = Math.random() < 0.5 ? 0 : 1;
+        pair = { deal: deal, seat: seat, first: null };
+      }
+    } else {
+      deal = E.randomDeal(); seat = (session.hands + session.startSeat) % 2;
+    }
+    hand = { deal: deal, seat: seat, state: E.newState(deal[0], deal[1]), decisions: [], log: [],
+             done: false, awaiting: false, pair: pair };
+    $("review").hidden = true;
+    $("next").hidden = true;
+    $("coachline").textContent = "";
+    advance();
+    render();
+  }
+
+  function advance() {
+    const s = hand.state;
+    if (s.stage === "terminal") { finish(); return; }
+    if (s.stage === "board") {
+      hand.state = E.dealBoard(s, hand.deal[2]);
+      hand.log.push("Public card: " + cardText(hand.deal[2]));
+      render();
+      timer = setTimeout(advance, 500);
+      return;
+    }
+    if (s.player === hand.seat) { promptHuman(); return; }
+    setStatus("Opponent is thinking…");
+    render();
+    timer = setTimeout(opponentAct, 650);
+  }
+
+  function ctxOf(s) {
+    return { rnd: s.rnd, board: s.board, toCall: E.toCall(s), raises: s.raises, acted: s.acted };
+  }
+
+  function promptHuman() {
+    hand.awaiting = true;
+    setStatus("Your turn");
+    render();
+    if ($("coach").checked) showCoach();
+  }
+
+  function showCoach() {
+    const s = hand.state, legal = E.legalActions(s), ctx = ctxOf(s);
+    const probs = D.policies[COACH_ID][E.infosetKey(s, hand.seat)];
+    $("coachline").textContent = "Equilibrium plays here: " +
+      legal.map((a) => actionName(a, ctx.toCall) + " " + pct(probs[a])).join(" · ");
+  }
+
+  function humanAct(a) {
+    if (!hand || !hand.awaiting) return;
+    const s = hand.state, legal = E.legalActions(s);
+    if (legal.indexOf(a) < 0) return;
+    hand.awaiting = false;
+    const ctx = ctxOf(s), probs = D.policies[COACH_ID][E.infosetKey(s, hand.seat)];
+    hand.decisions.push({ who: "you", ctx: ctx, legal: legal, probs: probs, a: a, holding: hand.deal[hand.seat] });
+    hand.log.push("You: " + actionLog(a, s));
+    hand.state = E.apply(s, a);
+    $("coachline").textContent = "";
+    advance();
+  }
+
+  function opponentAct() {
+    const s = hand.state, opp = 1 - hand.seat, legal = E.legalActions(s);
+    const probs = D.policies[$("opp").value][E.infosetKey(s, opp)];
+    const a = E.sampleAction(probs, legal);
+    hand.decisions.push({ who: "opp", ctx: ctxOf(s), legal: legal, probs: probs, a: a, holding: hand.deal[opp] });
+    hand.log.push("Opponent: " + actionLog(a, s));
+    hand.state = E.apply(s, a);
+    advance();
+  }
+
+  function actionLog(a, s) {
+    const tc = E.toCall(s), p = s.player, bet = E.BET[s.rnd];
+    if (a === 0) return "folds";
+    if (a === 1) return tc > 0 ? "calls " + tc : "checks";
+    return tc > 0 ? "raises to " + (s.contrib[1 - p] + bet) : "bets " + bet;
+  }
+
+  function showdownText(s, seat) {
+    const opp = 1 - seat, mine = s.priv[seat], theirs = s.priv[opp];
+    const label = (c) => (E.rank(c) === E.rank(s.board) ? "pair of " + E.RANKS[E.rank(c)] + "s" : E.RANKS[E.rank(c)] + " high");
+    const ms = E.score(mine, s.board), ts = E.score(theirs, s.board);
+    const verb = ms > ts ? "beats" : ms < ts ? "loses to" : "ties with";
+    return "Showdown: your " + cardText(mine) + " (" + label(mine) + ") " + verb + " their " + cardText(theirs) +
+           " (" + label(theirs) + ") on a board of " + cardText(s.board) + ".";
+  }
+
+  function finish() {
+    const s = hand.state, seat = hand.seat;
+    const pay = E.returns(s)[seat];
+    hand.done = true; hand.payoff = pay;
+    session.hands += 1; session.total += pay; session.cum.push(session.total);
+    let pairText = "";
+    if (hand.pair) {
+      if (hand.pair.first === null) {
+        hand.pair.first = pay; session.pending = hand.pair;
+        pairText = " Next: the same cards, seats swapped.";
+      } else {
+        const tot = hand.pair.first + pay;
+        session.pairs.push(tot);
+        pairText = " Pair total: " + money(hand.pair.first) + " and " + money(pay) + " = " + money(tot) + ".";
+      }
+    }
+    let why;
+    if (s.folder >= 0) why = (s.folder === seat ? "You folded." : "Opponent folded.");
+    else why = showdownText(s, seat);
+    const head = pay > 0 ? "You win " + pay + " chip" + (pay === 1 ? "" : "s")
+               : pay < 0 ? "You lose " + (-pay) + " chip" + (pay === -1 ? "" : "s") : "Split pot";
+    $("result").innerHTML = "<b class=\"" + (pay > 0 ? "pos" : pay < 0 ? "neg" : "") + "\">" + head + ".</b> " + why + pairText;
+    setStatus(head + ".");
+    render();
+    renderReview();
+    renderStats();
+    $("next").hidden = false;
+    $("next").focus({ preventScroll: true });
+  }
+
+  /* ---------- rendering ---------- */
+  function setStatus(t) { $("status").textContent = t; }
+
+  function render() {
+    const s = hand.state, seat = hand.seat, opp = 1 - seat;
+    $("oppCard").innerHTML = hand.done ? cardHTML(hand.deal[opp]) : cardHTML(0, "back");
+    $("myCard").innerHTML = cardHTML(hand.deal[seat]);
+    $("board").innerHTML = s.board !== null ? cardHTML(s.board) : cardHTML(0, "empty");
+    $("oppIn").textContent = s.contrib[opp];
+    $("myIn").textContent = s.contrib[seat];
+    $("potTotal").textContent = s.contrib[0] + s.contrib[1];
+    $("street").textContent = "Round " + (s.rnd + 1) + " · bet " + E.BET[s.rnd];
+    $("seatInfo").textContent = "You · " + (seat === 0 ? "act first" : "act second");
+    $("log").innerHTML = hand.log.map((t) => "<li>" + t + "</li>").join("");
+    $("log").scrollTop = 1e6;
+
+    $("actions").hidden = hand.done;
+    const my = hand.awaiting && !hand.done, legal = my ? E.legalActions(s) : [];
+    const tc = E.toCall(s), bet = E.BET[s.rnd];
+    const set = (id, a, label) => { $(id).disabled = legal.indexOf(a) < 0; $(id).firstChild.nodeValue = label + " "; };
+    set("btnFold", 0, "Fold");
+    set("btnCall", 1, tc > 0 ? "Call " + tc : "Check");
+    set("btnRaise", 2, tc > 0 ? "Raise to " + (s.contrib[opp] + bet) : "Bet " + bet);
+  }
+
+  function renderReview() {
+    const rows = hand.decisions.map((d) => {
+      const you = d.who === "you";
+      let extra = "";
+      if (you) {
+        const p = d.probs[d.a];
+        extra = '<div class="note">Equilibrium plays this ' + pct(p) + " of the time" +
+                (p < 0.02 ? " (it essentially never does)" : "") + ".</div>";
+      } else if (d.probs[d.a] < 0.15) {
+        extra = '<div class="note">A rare choice for this policy (' + pct(d.probs[d.a]) + ").</div>";
+      }
+      return "<tr><td><span class=\"tag" + (you ? " you" : "") + "\">" + (you ? "You" : "AI") + "</span></td>" +
+        "<td>" + spotText(d.ctx) + "</td><td>" + cardText(d.holding) + "</td>" +
+        "<td><b>" + actionName(d.a, d.ctx.toCall) + "</b></td>" +
+        "<td>" + barsHTML(d.probs, d.legal, d.ctx, d.a) + extra + "</td></tr>";
+    });
+    $("rows").innerHTML = rows.join("");
+    $("review").hidden = false;
+  }
+
+  function renderStats() {
+    $("sHands").textContent = session.hands;
+    const net = $("sNet");
+    net.textContent = money(session.total);
+    net.className = session.total > 0 ? "pos" : session.total < 0 ? "neg" : "";
+    const dup = $("dup").checked;
+    if (dup && session.pairs.length) {
+      const avg = session.pairs.reduce((a, b) => a + b, 0) / session.pairs.length;
+      $("sAvg").textContent = (avg >= 0 ? "+" : "") + avg.toFixed(2);
+      $("sAvgLabel").textContent = "chips / pair (" + session.pairs.length + ")";
+      $("dupnote").textContent = "Pair scores cancel most of the card luck, so they settle down faster than single hands.";
+    } else {
+      $("sAvg").textContent = session.hands ? (session.total / session.hands >= 0 ? "+" : "") + (session.total / session.hands).toFixed(2) : "0.00";
+      $("sAvgLabel").textContent = "chips / hand";
+      $("dupnote").textContent = dup ? "Duplicate mode: finish a pair to see its score." : "Single hands swing wildly; play many hands before judging.";
+    }
+    const c = session.cum, W = 300, H = 84, pad = 6;
+    const lo = Math.min(0, Math.min.apply(null, c)), hi = Math.max(0, Math.max.apply(null, c)), span = Math.max(hi - lo, 4);
+    const x = (i) => (c.length === 1 ? 0 : (i / (c.length - 1)) * W);
+    const y = (v) => pad + (1 - (v - lo) / span) * (H - 2 * pad);
+    const pts = c.map((v, i) => x(i).toFixed(1) + "," + y(v).toFixed(1)).join(" ");
+    $("spark").innerHTML = '<line x1="0" x2="' + W + '" y1="' + y(0).toFixed(1) + '" y2="' + y(0).toFixed(1) +
+      '" stroke="currentColor" stroke-opacity="0.3" stroke-dasharray="4 4"/><polyline fill="none" stroke="#4a90d9" stroke-width="2" points="' + pts + '"/>';
+  }
+
+  /* ---------- wiring ---------- */
+  function describeOpponent() {
+    const o = D.opponents.filter((x) => x.id === $("opp").value)[0];
+    let t = o.desc + " Exploitability: " + (o.exploitability < 0.001 ? o.exploitability.toExponential(1) : o.exploitability.toFixed(2)) +
+            " chips/hand.";
+    if (o.id !== COACH_ID) t += " A perfect (equilibrium) player wins " + (o.edge >= 0 ? "+" : "") + o.edge.toFixed(2) + " chips/hand against it.";
+    $("oppdesc").textContent = t;
+  }
+
+  D.opponents.forEach((o) => {
+    const el = document.createElement("option");
+    el.value = o.id; el.textContent = o.label;
+    $("opp").appendChild(el);
+  });
+  $("opp").addEventListener("change", () => { describeOpponent(); newSession(); });
+  $("dup").addEventListener("change", newSession);
+  $("coach").addEventListener("change", () => {
+    if ($("coach").checked && hand && hand.awaiting) showCoach(); else $("coachline").textContent = "";
+  });
+  $("reset").addEventListener("click", newSession);
+  $("next").addEventListener("click", nextHand);
+  $("btnFold").addEventListener("click", () => humanAct(0));
+  $("btnCall").addEventListener("click", () => humanAct(1));
+  $("btnRaise").addEventListener("click", () => humanAct(2));
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target.tagName;
+    if (t === "SELECT" || t === "INPUT") return;
+    const k = e.key.toLowerCase();
+    if (k === "f") humanAct(0); else if (k === "c") humanAct(1); else if (k === "r") humanAct(2);
+    else if (k === "n" && !$("next").hidden) nextHand();
+  });
+
+  describeOpponent();
+  newSession();
+  window.__bluffnet = { get hand() { return hand; }, get session() { return session; }, humanAct: humanAct, nextHand: nextHand };
+})();
+</script>
+</body>
+</html>

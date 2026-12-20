@@ -1,6 +1,15 @@
+# Numerical solvers and exact game-tree evaluation
 numpy
+
+# Experiment figures
 matplotlib
-pytest
+
+# Deep CFR training
 torch
-# optional, for the OpenSpiel cross-check test:
-# open_spiel
+
+# Test suite
+pytest
+
+# Optional: install open_spiel for the independent solver cross-check.
+# Optional: treys for the Hold'em evaluator cross-check.
+# Optional: playwright for browser tests (playwright install chromium; Node.js for engine test).

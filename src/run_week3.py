@@ -36,7 +36,7 @@ LABELS = {
     "deepcfr": "Deep CFR (warm start, MLP 64)", "oracle": "Perfect approximator (reference)",
     "abl_scratch": "retrain from scratch each iteration", "abl_k250": "K = 250 traversals",
     "abl_buf20k": "small buffers (20k / 60k)", "abl_res": "LayerNorm residual net",
-    "abl_steps1000": "1000 SGD steps / iteration",
+    "abl_steps1000": "1,000 Adam steps / iteration",
 }
 
 
@@ -110,7 +110,8 @@ def plot():
     base = runs.get("deepcfr")
     if base:
         b40 = [next(p["expl"] for p in r["log"] if p["iter"] == 40) for r in base if r["seed"] == 0]
-        ax.axhline(b40[0], color="tab:blue", lw=2, label="main config (seed 0)")
+        if b40:
+            ax.axhline(b40[0], color="tab:blue", lw=2, label="main config (seed 0)")
     for i, n in enumerate(ablations):
         v = runs[n][0]["log"][-1]["expl"]
         ax.bar(i, v, color="tab:orange")

@@ -2,7 +2,7 @@
 
 **Self-play poker AI, from exact tabular equilibria to neural regret minimization.**
 
-An undergraduate research and engineering project exploring how agents learn mixed strategies in two-player, zero-sum imperfect-information games. Regret & Raise implements Counterfactual Regret Minimization (CFR), its modern variants, and Deep CFR on Kuhn Poker and Leduc Hold'em, with exact best-response evaluation and a variance-reduced tournament.
+An undergraduate research and engineering project exploring how agents learn mixed strategies in two-player, zero-sum imperfect-information games. Regret & Raise implements Counterfactual Regret Minimization (CFR), its modern variants, and Deep CFR on Kuhn Poker and Leduc Hold'em, with exact best-response evaluation and a variance-reduced tournament, then extends tabular CFR to **restricted heads-up Texas Hold’em** with a full 52-card deck and equity buckets.
 
 Developed by **Dhulipalla Naga Anirudh** and **Shourya Jhawar**, second-year undergraduate students at **Plaksha University**.
 
@@ -14,9 +14,17 @@ Developed by **Dhulipalla Naga Anirudh** and **Shourya Jhawar**, second-year und
 | Leduc Hold'em | CFR+ and DCFR reach exploitability of approximately 10⁻⁶ |
 | Deep CFR | Median exploitability of 0.180 across three seeds, versus 2.37 for uniform play |
 | Week 4 tournament | All three neural policies beat all four rule-based opponents; 19 sampled matchups, 760,000 hands |
+| Restricted Hold’em | DCFR +92.35 bb/100 vs Random and +3.27 vs TAG across 48,000 held-out deal pairs; live-card validation on 6,000 pairs per opponent |
 | Evaluation | 18/19 exact matchup values fall within the sampled 95% CIs; median duplicate-deal variance reduction of 60% |
 
 These are the recorded experiments in this repository, not claims of performance on full-scale Texas Hold'em.
+
+## Research document
+
+- [Regret & Raise — extended research monograph (PDF)](docs/Regret_and_Raise_Extended.pdf)
+- [Complete LaTeX project with figures](docs/Regret_and_Raise_Extended_LaTeX.zip)
+
+The monograph consolidates Weeks 1–4 and the restricted Texas Hold’em extension, including the mathematical framework, solver updates, experimental results, diagnostic limitations, and reproduction instructions.
 
 ## Quick start
 
@@ -38,6 +46,7 @@ Activate the virtual environment:
 python -m pip install -r requirements.txt
 python -m pytest
 python src/run_week4.py
+python src/verify_holdem.py          # verify the archived Hold’em results (NumPy only)
 ```
 
 The repository includes the three trained Week 3 flat-policy files, so the standard Week 4 tournament can run without retraining Deep CFR. The optional OpenSpiel cross-check activates if `open_spiel` is installed.
@@ -50,6 +59,7 @@ The repository includes the three trained Week 3 flat-policy files, so the stand
 | 2 | Leduc Hold'em; CFR+, Linear CFR, DCFR and external-sampling MCCFR | Complete |
 | 3 | Deep CFR, advantage and strategy networks, reservoirs and ablations | Complete |
 | 4 | Exact and duplicate-deal evaluation against baseline agents | Complete |
+| 5 / extension | Restricted 52-card Hold’em: equity buckets, vector CFR, held-out evaluation, playable Python agent | Complete |
 
 ## Reproduce the experiments
 
@@ -268,6 +278,93 @@ learning-rate decay) per iteration, buffers 400k per player (advantage) and 1M (
 
 Tree-node counts exclude neural optimization, strategy-network fitting, and evaluation work; they are not a comparison of total training time or compute. All ablations use a single seed.
 
+## Restricted Hold’em extension — full deck, capped betting
+
+**Model.** Heads-up, 52 cards (two private cards each, five community cards), blinds 1/2 chips; SB acts first preflop, can fold, limp or raise to 4; after a limp BB checks or raises to 4. A raise can only be called or folded. BB acts first postflop, with a single fixed bet of 2/4/4 chips on flop/turn/river and no re-raises; no rake, stack-size decisions or all-in mechanics. Showdown is best five of seven. Terminal utility is net chips, zero sum.
+
+**Abstraction and learning.** 169 starting-hand classes (13 pairs, 78 suited, 78 offsuit); preflop class equity estimated with 20,000 Monte Carlo rollouts/class, postflop with 250 rollouts against a uniform opponent and random completion (tie = ½). Ten street-specific buckets from training equity quantiles; current bucket + public betting history determines the policy row. There are 160 betting decisions (4/12/36/108 by street), 81 fold and 81 showdown leaves, 1,600 bucket rows, and a legal-action-masked (160,10,3) strategy table. Empty rows use uniform legal play. The abstraction is imperfect recall: prior buckets are discarded. CFR-style regret aggregation is heuristic in this abstraction, so perfect-recall convergence and exact-BR theorems must not be extended here.
+
+**Experiment design.** Three independent 24,000-deal pools (seeds 100/200/300); training uses all train deals on each alternating iteration, with vanilla CFR, CFR+ and DCFR (α=1.5, β=0, γ=2), each 600 iterations. Policy files are final T=600; archived logarithmic checkpoints end at T=599. The held-out pools use the same train quantile cut points. The full betting tree is evaluated for every deal using NumPy, integrating action randomness rather than sampling it. DCFR is the default exported agent.
+
+### Held-out results
+
+Each cell is seat-averaged expected payoff from 48,000 paired deals (96,000 seat evaluations), in big blinds per 100 hands: 50 × chips/hand; 95% normal intervals use the independent pair scores. These are expected-payoff evaluations, not 96,000 independently simulated hands.
+
+| Hero | Random | Always-Call | Always-Raise | TAG | CFR+ | CFR |
+|---|---:|---:|---:|---:|---:|---:|
+| DCFR | +92.35 ± 0.50 | +54.64 ± 1.04 | +17.24 ± 1.77 | +3.27 ± 1.14 | +0.02 ± 0.05 | +0.26 ± 0.14 |
+| CFR+ | +92.69 ± 0.49 | +50.82 ± 0.97 | +17.37 ± 1.77 | +2.95 ± 1.15 | — | +0.25 ± 0.14 |
+| CFR | +92.35 ± 0.50 | +59.77 ± 1.09 | +17.18 ± 1.72 | +3.79 ± 1.13 | -0.25 ± 0.14 | — |
+
+All three solvers outperform the four fixed baselines (all 12 baseline intervals exclude zero). DCFR vs CFR+ is not resolved by this interval. TAG raises/bets with buckets 6–9, calls facing a wager with buckets 3–9, and folds weaker hands when folding is legal. Random is uniform over legal actions. Median paired variance reduction is 78.5% (range 61.6–99.97%, versus independent-seat expected scores).
+
+| Policy | Train response proxy | Combined held-out fitted/scored proxy | Cross-fit test → test2 | Cross-fit test2 → test |
+|---|---:|---:|---:|---:|
+| DCFR | 0.01024 | 0.05742 | -0.00878 | +0.01095 |
+| CFR+ | 0.00918 | 0.05652 | +0.00634 | +0.01349 |
+| CFR | 0.02927 | 0.05466 | -0.00963 | +0.02065 |
+
+The legacy JSON key `exploitability` stores the mean of two backward-greedy bucket-response payoffs, in chips/hand. Because earlier buckets are forgotten, the recursion need not find a globally optimal response even on the finite pool. Fitting and scoring on the same deals can inflate the response score; cross-fitting scores the fitted tables on an independent pool and can be negative due to noise. **Neither number certifies Nash equilibrium or full Hold’em exploitability.** Cross-fit scores are an evaluation of feasible responses, not an unbiased estimate of an optimal response. No claim of human or full-game superiority is made.
+
+![Archived restricted Hold’em results](results/holdem_results.png)
+The archived image uses the original “abstract-game exploitability” label; read it as the response proxy defined above. New plots produced by the runner use the corrected label.
+
+![DCFR action probabilities by bucket and public history](results/holdem_strategy.png)
+The strategy visualization is conditional on a specific public history, not an aggregate over all hands. It shows aggressive preflop play and mixed postflop action probabilities; low-bucket betting is not proof of equilibrium bluffing.
+
+### Independent card-level execution
+
+The separately implemented rules engine plays actual deals and estimates visible-card equity live (250 rollouts, one estimate per street, with action sampling). The four archived experiments use 6,000 fresh duplicate pairs each, or 48,000 sampled hands total.
+
+| Opponent | Live cards (bb/100 ± 95% CI) | Pool expectation (bb/100 ± 95% CI) |
+|---|---:|---:|
+| Random | +93.48 ± 4.37 | +92.35 ± 0.50 |
+| Always-Call | +54.47 ± 3.78 | +54.64 ± 1.04 |
+| Always-Raise | +15.89 ± 5.62 | +17.24 ± 1.77 |
+| TAG | +4.96 ± 3.62 | +3.27 ± 1.14 |
+
+The live-card estimates are consistent with the held-out pool results at the reported precision. This tests the policy execution pathway, not optimality against card-aware opponents.
+
+### Run the extension
+
+```bash
+python src/verify_holdem.py
+python src/run_holdem.py tournament
+python src/run_holdem.py plot
+python src/holdem_agent.py export
+```
+
+The shipped pools and models allow verification without retraining. To regenerate the entire extension (overwrites the corresponding Hold’em archives; back them up first):
+
+```bash
+python src/run_holdem.py pool train 24000
+python src/run_holdem.py pool test 24000
+python src/run_holdem.py pool test2 24000
+python src/run_holdem.py train cfr 600
+python src/run_holdem.py train cfr+ 600
+python src/run_holdem.py train dcfr 600
+python src/run_holdem.py tournament
+python src/run_holdem.py plot
+python src/run_holdem.py endtoend 6000
+python src/holdem_agent.py export
+```
+
+Use a Python interpreter with NumPy installed:
+
+```python
+import sys
+sys.path.insert(0, "src")
+from holdem_agent import HoldemAgent
+agent = HoldemAgent.load(seed=0)
+print(agent.action_probs(hole=[51, 47], board=[], history=""))
+```
+
+Card IDs are 0–51 (rank = ID // 4, deuce=0, ace=12; suit = ID % 4). Actions: 0 fold, 1 call/check, 2 raise/bet. Histories use f/c/r/k/b and slash-separated streets. See [the player API](src/holdem_agent.py). The browser demo at [demo/index.html](demo/index.html) is **Leduc**, not the restricted Hold’em game; it includes policy visualization and duplicate deals.
+
+### Verification and research scope
+
+`src/verify_holdem.py` recomputes all saved pool matchup statistics, validates legal distributions, checks unique legal deals and showdown outcomes, and compares 1,200 deterministic card-engine executions with vectorized payoffs. The pytest suite has additional evaluator, abstraction and solver tests; optional Treys, OpenSpiel, Node.js and Playwright checks depend on installation. The archived 600-iteration training and 6,000-pair live games were not retrained/replayed for this documentation audit. A fixed redraw edge case and explicit final logging checkpoint improve future runs; original saved results remain unchanged.
+
 ## Repository structure
 
 | Path | Purpose |
@@ -278,14 +375,19 @@ Tree-node counts exclude neural optimization, strategy-network fitting, and eval
 | `src/run_week2.py` | Tabular experiments and figures |
 | `src/deepcfr.py`, `src/run_week3.py` | Neural training, ablations, policy export |
 | `src/baselines.py`, `src/arena.py`, `src/run_week4.py` | Baseline agents, paired matches and tournament CLI |
-| `tests/` | Tests across all four weeks |
+| `src/holdem_eval.py`, `src/holdem_abstraction.py` | 52-card scoring and Monte Carlo equity abstraction |
+| `src/holdem_cfr.py`, `src/holdem_game.py` | Vector CFR and independent card-level betting engine |
+| `src/holdem_agents.py`, `src/holdem_agent.py` | Baselines, playable policy and JSON export |
+| `src/run_holdem.py`, `src/verify_holdem.py` | Hold’em reproduction and archive verification |
+| `demo/` | Standalone Leduc browser demo and JS cross-check |
+| `tests/` | Tests across all milestones |
 | `results/` | Archived numerical results, tables, plots and trained policies |
 
 ## Validation and limitations
 
 The test suite checks known Kuhn equilibria, Leduc payouts and legal actions, agreement with OpenSpiel (optional), solver convergence, reservoir sampling, legal-action masking, and the agreement between sampled and exact seat-averaged matchup values.
 
-This is a research implementation for small benchmarks, not a production poker bot. The neural model does not match the tabular equilibrium on Leduc; the feature encoding and exact evaluator are tailored to these small games. A natural next step is scaling to a larger imperfect-information game with a representation and evaluation protocol that do not require enumerating its entire game tree. No larger-game result is included here.
+This is a research implementation for small benchmarks, not a production poker bot. The neural model does not match the tabular equilibrium on Leduc; the feature encoding and exact evaluator are tailored to these small games. The restricted Hold’em extension uses a full deck but capped fixed betting and imperfect-recall abstraction; neither its response proxies nor the fixed-opponent tournament establish Nash equilibrium. Full no-limit Hold’em, card-aware best responses, and neural Hold’em remain future work.
 
 ## Authors
 
