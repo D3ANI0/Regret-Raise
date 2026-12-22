@@ -1,0 +1,223 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=23mm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,tikz}
+\definecolor{feltgreen}{HTML}{0B3D2E}
+\definecolor{casinored}{HTML}{8B1E24}
+\definecolor{charcoal}{HTML}{1B1E23}
+\definecolor{slategray}{HTML}{4A5568}
+\setlength{\emergencystretch}{3em}
+\begin{document}
+\noindent\textbf{Regret \& Raise}\hfill Week 6 research supplement
+\section{Neural play and a card-level response in restricted Hold'em}
+\label{sec:neuralholdem}
+
+Two questions require different experiments. Can a network learn a policy in
+the same abstraction as the tabular solver? How much can a player earn by
+responding to that policy while retaining the actual cards? We keep the
+betting rules fixed for both questions. The first experiment changes the
+solver. The second changes the information representation of the responder.
+This section
+specifies the new algorithms and evaluation protocol. A separate small pilot is reported at the end of this section.
+
+\subsection{From a betting history to a neural policy}
+Let $j$ index a public decision node, $s$ its street, $p$ its actor and
+$c=(c_0,c_1)$ the chip commitments. Let $B$ be the number of strength bins,
+$b$ the current private bin and $e_k$ a one-hot vector in the appropriate
+space. The input and row index are
+\[
+ x=(e_j,e_s,p,c_0/14,c_1/14,e_b,b/(B-1)),\qquad i=Bj+b .
+\]
+The final coordinate is zero for a single bin. With $J$ nodes the dimension
+is $J+B+8$. The node indicator distinguishes histories with identical
+commitments. The scalar strength gives the model an ordering while the bin
+indicator allows discontinuities. Earlier private bins, unseen cards and the
+showdown label never enter the input. A player can commit at most
+$4+2+4+4=14$ chips. This bound sets the scale for both features and targets.
+
+Each player has a separate advantage function. A third network learns the
+average policy. Each uses two 128-unit ReLU hidden layers and three outputs
+in fold, passive, aggressive order. At a legal action set $A$ define
+$z_a=\max(0,V_p(x)_a)$ for $a\in A$. Play $z_a/\sum_{d\in A}z_d$
+when the denominator is positive and $1/|A|$ otherwise. Illegal actions
+always have zero mass. Both players start uniform.
+
+\subsection{What one traversal teaches}
+For each iteration $t$ and each traverser $p$ in order, sample $K$ deals
+with replacement from the training pool. Freeze both policies during this
+phase. A fold costs the folder their commitment. A showdown pays the winner
+the equal opposing commitment, with zero for a tie. At an opponent decision
+store $(i,t,\sigma_i)$ in a shared strategy reservoir and sample one
+action from $\sigma_i$. At a traverser decision visit every legal child,
+obtaining sampled chip returns $q_a$. Back up
+\[
+ v=\sum_{a\in A}\sigma_i(a)q_a,\qquad
+ d_a=(q_a-v)/14,\qquad \sum_{a\in A}\sigma_i(a)d_a=0 .
+\]
+Store $(i,t,d)$ in the traverser's advantage reservoir and return $v$.
+For instance, if checking and betting return $-2$ and $4$ and have
+probabilities $3/4$ and $1/4$, the baseline is $-1/2$ and the targets are
+$-1.5/14$ and $4.5/14$. Betting performed better than the current mixture
+on this sample even though future samples may reverse the ranking.
+
+Sampling chance and opponent actions supplies their reach frequencies.
+Enumerating the traverser's actions avoids suppressing deviations through
+their own low reach. During the other player's traversal, sampling the
+acting player's actions supplies the own-reach weighting for strategy
+records. Merging private histories pools these visits, so the usual
+perfect-recall convergence argument does not apply.
+
+After $n>C$ observations, keep record $n$ with probability $C/n$,
+replacing a uniformly chosen slot in a capacity-$C$ reservoir. An old record
+survives with probability $(C/(n-1))(1-1/n)=C/n$. For minibatch $S$ the
+Week 3 optimizer minimizes
+\[
+ L=\frac{\sum_{k\in S} t_k\sum_{a\in A_k}
+ (f(x_k)_a-y_{ka})^2}{\sum_{k\in S}t_k}.
+\]
+For advantages use raw outputs and $y=d$. Reinitialize and refit the
+traverser's network after each phase and refresh only that player's rows.
+For the final strategy use a legal-action softmax and $y=\sigma$. Its
+weighted squared-error optimum at a fixed input is the weighted mean
+of targets when freely representable. A shared network approximates that
+mean. The deployed table evaluates this final network at every $(j,b)$.
+Training uses Adam, initial learning rate $0.001$, cosine decay and
+gradient norm clipping at one. With 256 samples per batch, the final
+strategy fit uses three times the steps of one advantage fit.
+
+\subsection{A local best response with real cards}
+The responder knows its two cards $H$, the exposed board $F$, its seat,
+and the public betting history. It knows the target strategy but cannot
+inspect the actual opponent hand or undealt board. At each decision sample
+$M$ hypothetical opponent hands $h_m$ and board completions $R_m$ uniformly
+without replacement within each draw from the deck excluding $H\cup F$.
+For observed opponent actions $a_k$ at nodes $j_k$ with board prefixes
+$F_k$, Bayes' rule gives the particle approximation
+\[
+ \ell_m=\prod_k \pi(a_k\mid j_k,h_m,F_k),\qquad
+ w_m=\ell_m/\sum_r\ell_r,\qquad
+ N_{\rm eff}=1/\sum_m w_m^2 .
+\]
+The proposal already enforces card removal. The responder's own actions
+supply no further likelihood given its observations. Using a later board
+to explain an earlier decision would leak information. Preflop the target
+uses its 169-class lookup. Later, each likelihood uses a fresh Monte Carlo
+bucket draw just as the live target does. This samples the target's
+bucketing noise. Finite self-normalized estimates can be biased.
+If every likelihood vanishes, revert to equal weights and count the
+fallback. Low effective sample size or frequent fallback calls for more
+particles. For two equally likely hands with raise probabilities $0.8$
+and $0.2$, observing a raise changes their weights to $0.8$ and $0.2$.
+A hand beating only the second now has estimated equity $0.2$.
+
+Let $z_m$ be $+1,0,-1$ for win, tie, loss after completing the board
+and comparing best five-card hands. Let $u$ be our current contribution,
+$v$ the opponent's and $r$ our total after aggression. Let $f_m$ be the
+target's fold probability facing that aggression with hand $h_m$.
+Assume passive play to showdown after a call or check and after a called
+bet. Net values measured from the start of the hand are
+\begin{align*}
+ Q_{\rm fold}&=-u, &
+ Q_{\rm passive}&=v\sum_m w_m z_m,\\
+ Q_{\rm aggressive}&=\sum_m w_m
+ \big[f_m v+(1-f_m)r z_m\big].
+\end{align*}
+The folding opponent forfeits only its existing contribution. When called,
+the final matched stake is $r$. Averaging the product keeps fold propensity
+correlated with showdown strength. With $u=v=4$, $r=8$, equal weights,
+a losing sample that folds with probability $0.75$ and a winning sample
+that always calls, checking is worth zero and betting is worth
+$[(0.75)(4)+(0.25)(-8)+8]/2=4.5$ chips.
+The responder maximizes over legal actions and replans at the next real
+decision. A check may actually face a bet, so the local approximation
+can misprice even a river check. The outer experiment records realized
+payoffs, never the maximum predicted value.
+
+\subsection{What the score can establish}
+Define $B_p$ as the best achievable payoff in seat $p$ against the fixed
+target and $L_p$ as the expected payoff of this feasible responder.
+In this two-player zero-sum game the game values cancel across seats:
+\[
+ (L_0+L_1)/2 \le (B_0+B_1)/2
+ =\operatorname{exploitability}(\pi).
+\]
+This inequality concerns expectations. A finite sample may overshoot.
+A weak response can lose even against an exploitable strategy.
+The target here includes stochastic live bucketing and the wager cap.
+
+Draw $N$ fresh independent deals and play both responder seats on each
+fixed deal. For realized chip returns $X_{i0},X_{i1}$ let
+$D_i=(X_{i0}+X_{i1})/2$. With a two-chip big blind the reported estimate
+and approximate normal 95\% interval in big blinds per 100 hands are
+\[
+ 50\bar D,\qquad 50\left(\bar D\pm1.96
+ \sqrt{\frac{\sum_i(D_i-\bar D)^2}{N(N-1)}}\right).
+\]
+Pairing preserves within-deal covariance. The interval quantifies sampling
+error for this responder and fixed model. It excludes training-seed
+variation and the gap to optimal response. Tune search budgets on separate
+deals, then freeze them before reporting fresh evaluation results.
+
+\subsection{Reproduction}
+Run these commands from the repository root with the archived abstraction
+and training pool. The small budgets check wiring only.
+\begin{verbatim}
+python extension/src/holdem_deep.py --iterations 2 --traversals 8 --steps 5
+python extension/src/holdem_lbr.py --name deep_0 --pairs 8 --particles 16
+python extension/src/holdem_lbr.py --name dcfr --pairs 8 --particles 16
+\end{verbatim}
+For comparisons use identical deal seeds and rollout budgets, repeat
+training across seeds, and inspect seat returns, effective sample size and
+fallback counts. Increase the number of pairs for precision and vary the
+particle count to assess search sensitivity. Report these runs separately
+from the archived bucket-response diagnostics.
+
+\subsection{Preliminary comparison using a separate implementation}
+The independent JavaScript pilot used the archived 24,000 training deals.
+Its seven-card evaluator agreed with all archived showdown labels.
+The neural model used two 32-unit hidden layers, 10 alternating iterations
+and 250 traversals per seat per iteration. It retained all 41,424 advantage
+and 55,232 strategy records. The optimizer used 64 examples per batch,
+120 Adam steps per advantage fit and 500 for the final strategy.
+For each target, the response used 2,048 fresh duplicate deals,
+24 particles and 12 equity rollouts. Positive scores favor the responder.
+
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+Target & bb/100 & Approx.\ 95\% interval & Mean ESS\\
+\midrule
+Archived DCFR & $-0.88$ & $[-8.43,6.67]$ & 16.40\\
+Small neural model & $39.16$ & $[31.10,47.22]$ & 19.37\\
+\bottomrule
+\end{tabular}
+\end{center}
+Subtracting the DCFR response payoff from the neural response payoff
+within each deal gives a paired difference of $+40.04$ bb/100
+(approximate 95\% interval $[29.24,50.84]$). The uncertainty here
+covers sampled deals and actions for these particular policies.
+\begin{center}
+\begin{tikzpicture}[x=0.16cm,y=0.8cm]
+\draw[slategray,dashed] (0,0.4) -- (0,3.45);
+\foreach \x in {-10,0,10,20,30,40,50}{
+\draw[slategray] (\x,0.3) -- (\x,0.15) node[below,font=\small] {\x};}
+\draw[slategray] (-10,0.3) -- (52,0.3);
+\foreach \y/\lo/\midpoint/\hi/\col/\lab in
+{3/-8.43/-0.88/6.67/feltgreen/DCFR,2/31.10/39.16/47.22/casinored/Neural,1/29.24/40.04/50.84/charcoal/Difference}{
+\node[anchor=east,font=\small] at (-11,\y) {\lab};
+\draw[\col,thick,|-|] (\lo,\y) -- (\hi,\y);
+\fill[\col] (\midpoint,\y) circle (2.5pt);}
+\node[font=\small] at (21,-0.85) {Responder payoff and paired difference (bb/100)};
+\end{tikzpicture}
+
+{\small Points show sample means. Bars show approximate 95\% intervals.}
+\end{center}
+Neither run needed a prior fallback. The responder earned a positive
+return against this neural model. The interval against DCFR includes zero.
+These are single-seed pilot estimates with a small search budget.
+They do not measure the Python trainer or establish a general ordering
+of the solvers. Reproduction uses the repository root:
+\begin{verbatim}
+node extension/experiments/holdem_pilot.cjs
+\end{verbatim}
+
+\end{document}

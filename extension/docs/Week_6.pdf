@@ -1,0 +1,204 @@
+%PDF-1.4
+1 0 obj
+<</Type/Catalog/Pages 2 0 R>>
+endobj
+2 0 obj
+<</Type/Pages/Count 4/Kids[3 0 R 5 0 R 7 0 R 9 0 R]/MediaBox[0 0 595.28 841.89]>>
+endobj
+3 0 obj
+<</Type/Page/Parent 2 0 R/Resources<</Font<</A 11 0 R/B 12 0 R/C 13 0 R>>>>/Contents 4 0 R>>
+endobj
+4 0 obj
+<</Length 3583>>
+stream
+.03 .34 .28 rg BT /B 9 Tf 49 798 Td (REGRET & RAISE     /     WEEK 6 SUPPLEMENT                                      RESTRICTED HOLD'EM     /     01) Tj ET
+.09 .15 .19 rg BT /B 24 Tf 49 752 Td (Neural play in restricted Hold'em) Tj ET
+.03 .34 .28 rg BT /A 10.3 Tf 49 729 Td (The player still sees a strength bucket. What changes is how it learns to act.) Tj ET
+.03 .34 .28 rg BT /B 12.6 Tf 49 703 Td (01   /   Information available to the network) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 680 Td (The public betting node j identifies the full action history. The actor p also knows the) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 663.4 Td (street s, both commitments c and its own current strength bucket b. For J = 160 public nodes) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 646.8 Td (and B = 10 bins, the input has 178 coordinates. The one-hot bucket permits abrupt changes in) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 630.20 Td (play. Its scalar rank supplies an ordering.) Tj ET
+.92 .96 .94 rg 49 593.20 497 21 re f
+.03 .34 .28 rg BT /C 9.3 Tf 57 600.20 Td (x = [onehot\(j\), onehot\(s\), p, c0/14, c1/14, onehot\(b\), b/\(B-1\)]) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 571.20 Td (The largest matched contribution is 4 + 2 + 4 + 4 = 14 chips. The input excludes earlier) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 554.60 Td (private buckets, the other player's cards and the unrevealed board. The abstraction therefore) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 538.00 Td (still forgets private information.) Tj ET
+.03 .34 .28 rg BT /B 12.6 Tf 49 508.00 Td (02   /   Turning predictions into play) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 485.00 Td (Two advantage networks, one per seat, and a shared strategy network each use two hidden) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 468.40 Td (layers of 128 ReLU units. Each output corresponds to fold, check/call or bet/raise. For each) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 451.80 Td (legal action a, take the positive part of its predicted advantage.) Tj ET
+.92 .96 .94 rg 49 414.80 497 21 re f
+.03 .34 .28 rg BT /C 9.3 Tf 57 421.80 Td (z\(a\) = max\(0, V\(x,a\)\)       sigma\(a\) = z\(a\) / sum_legal z) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 392.80 Td (If the sum is zero, play uniformly over legal actions. Illegal actions always receive zero.) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 376.20 Td (Initialize both seats uniformly and freeze the policies during each traversal phase.) Tj ET
+.03 .34 .28 rg BT /B 12.6 Tf 49 346.20 Td (03   /   What a traversal teaches) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 323.20 Td (Sample a training deal with replacement. Sample one child at each opponent node and save the) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 306.60 Td (current strategy there. Visit every legal child at a traverser node. If q\(a\) is the resulting) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 290.00 Td (chip return, back up the mixture value v and save the scaled deviations.) Tj ET
+.92 .96 .94 rg 49 253.00 497 21 re f
+.03 .34 .28 rg BT /C 9.3 Tf 57 260.00 Td (v = sum_a sigma\(a\) q\(a\)       d\(a\) = [q\(a\) - v] / 14) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 231.00 Td (With probabilities 0.75 and 0.25, checking for -2 chips and betting for +4 give v = -0.5. The) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 214.40 Td (targets are -1.5/14 and 4.5/14. Their weighted mean is zero. A positive target says betting) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 197.80 Td (beat this mixture on this sample.) Tj ET
+.03 .34 .28 rg BT /B 8.5 Tf 49 34 Td (HOLD'EM EXTENSION     /     METHODS AND PRELIMINARY EVALUATION) Tj ET
+.09 .15 .19 rg BT /B 9 Tf 520 34 Td (1 / 4) Tj ET
+endstream
+endobj
+5 0 obj
+<</Type/Page/Parent 2 0 R/Resources<</Font<</A 11 0 R/B 12 0 R/C 13 0 R>>>>/Contents 6 0 R>>
+endobj
+6 0 obj
+<</Length 3683>>
+stream
+.03 .34 .28 rg BT /B 9 Tf 49 798 Td (REGRET & RAISE     /     WEEK 6 SUPPLEMENT                                      RESTRICTED HOLD'EM     /     02) Tj ET
+.09 .15 .19 rg BT /B 24 Tf 49 752 Td (From samples to a playable policy) Tj ET
+.03 .34 .28 rg BT /A 10.3 Tf 49 729 Td (The training buffers preserve early experience while the loss gives later play more weight.) Tj ET
+.03 .34 .28 rg BT /B 12.6 Tf 49 703 Td (01   /   Bounded memory) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 680 Td (Each seat retains advantage observations \(input, iteration, deviations\). A third reservoir) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 663.4 Td (stores strategy observations. After capacity C is reached, record n enters with probability) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 646.8 Td (C/n and replaces a random slot. An earlier observation survives with probability) Tj ET
+.92 .96 .94 rg 49 609.8 497 21 re f
+.03 .34 .28 rg BT /C 9.3 Tf 57 616.8 Td ([C / \(n - 1\)] [1 - 1/n] = C/n) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 587.8 Td (This makes retention uniform over historical records. Sampling chance and the opponent) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 571.20 Td (supplies their reach frequencies. Enumerating our own actions keeps low-probability) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 554.60 Td (deviations in the training data. When the other player traverses, our sampled play supplies) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 538.00 Td (own-reach weighting for the strategy observations.) Tj ET
+.03 .34 .28 rg BT /B 12.6 Tf 49 508.00 Td (02   /   Two regression objectives) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 485.00 Td (For record k let t be its iteration, y its target, and A its legal actions. For each) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 468.40 Td (minibatch use the iteration-weighted squared error over legal outputs.) Tj ET
+.92 .96 .94 rg 49 431.40 497 21 re f
+.03 .34 .28 rg BT /C 9.3 Tf 57 438.40 Td (L = sum_k [t_k sum_\(a in A_k\) \(f_k\(a\) - y_k\(a\)\)^2] / sum_k t_k) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 409.40 Td (For an advantage network f is the raw prediction and y is the scaled deviation. Refit the) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 392.80 Td (traverser's network from scratch after each phase and update that seat's strategy. For the) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 376.20 Td (final network f is a masked softmax and y is the recorded strategy. The unconstrained minimum) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 359.60 Td (at a fixed input is the weighted mean of those strategies.) Tj ET
+.03 .34 .28 rg BT /B 12.6 Tf 49 329.60 Td (03   /   Reproducing the Python configuration) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 306.60 Td (The defaults use 30 iterations, 500 traversals per player per iteration and 200,000 slots in) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 290.00 Td (each reservoir. Adam starts at 0.001 with cosine decay, 256 samples per batch and gradient) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 273.40 Td (norm clipping at one. Each advantage fit uses 300 steps. The final policy fit uses 900.) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 243.40 Td (Evaluate the final network for all 1,600 node-bucket pairs. The resulting 160 x 10 x 3 array) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 226.80 Td (loads through HoldemAgent. The saved PyTorch weights belong to the strategy network. Neither) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 210.20 Td (neural approximation nor imperfect recall preserves the usual perfect-recall CFR convergence) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 193.60 Td (guarantee.) Tj ET
+.03 .34 .28 rg BT /B 8.5 Tf 49 34 Td (HOLD'EM EXTENSION     /     METHODS AND PRELIMINARY EVALUATION) Tj ET
+.09 .15 .19 rg BT /B 9 Tf 520 34 Td (2 / 4) Tj ET
+endstream
+endobj
+7 0 obj
+<</Type/Page/Parent 2 0 R/Resources<</Font<</A 11 0 R/B 12 0 R/C 13 0 R>>>>/Contents 8 0 R>>
+endobj
+8 0 obj
+<</Length 3794>>
+stream
+.03 .34 .28 rg BT /B 9 Tf 49 798 Td (REGRET & RAISE     /     WEEK 6 SUPPLEMENT                                      RESTRICTED HOLD'EM     /     03) Tj ET
+.09 .15 .19 rg BT /B 24 Tf 49 752 Td (A response that uses real cards) Tj ET
+.03 .34 .28 rg BT /A 10.3 Tf 49 729 Td (Reconstruct the range from public actions without seeing the opponent's hand.) Tj ET
+.03 .34 .28 rg BT /B 12.6 Tf 49 703 Td (01   /   Condition the range on observed play) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 680 Td (At each decision sample M possible hands and board completions from the deck excluding our) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 663.4 Td (hole cards and the exposed board. Draw without replacement within each sample. For a hand h,) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 646.8 Td (multiply the target probabilities of its observed actions. Use only the board prefix visible) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 630.20 Td (when each action was taken.) Tj ET
+.92 .96 .94 rg 49 593.20 497 21 re f
+.03 .34 .28 rg BT /C 9.3 Tf 57 600.20 Td (likelihood\(h\) = product_k P\(action_k | h, node_k, board_k\)) Tj ET
+.92 .96 .94 rg 49 564.20 497 21 re f
+.03 .34 .28 rg BT /C 9.3 Tf 57 571.20 Td (w\(h\) = likelihood\(h\) / sum_g likelihood\(g\)      ESS = 1 / sum_h w\(h\)^2) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 542.20 Td (Preflop use the target's 169-class lookup. Later streets use fresh Monte Carlo bucketing. Two) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 525.60 Td (equally likely hands that raise with probabilities 0.8 and 0.2 receive weights 0.8 and 0.2) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 509.00 Td (after a raise. If every likelihood vanishes, restore uniform weights and count the fallback.) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 492.40 Td (Low effective sample size \(ESS\) signals a concentrated range.) Tj ET
+.03 .34 .28 rg BT /B 12.6 Tf 49 462.40 Td (02   /   Compare net chip values) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 439.40 Td (Let u be our commitment, v the opponent's, r our total after betting and f the target's fold) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 422.80 Td (probability for a sample. Let z be +1 for a win, 0 for a tie and -1 for a loss at showdown.) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 406.20 Td (The local model assumes passive continuation after calling, checking or a called bet.) Tj ET
+.92 .96 .94 rg 49 369.20 497 21 re f
+.03 .34 .28 rg BT /C 9.3 Tf 57 376.20 Td (Fold = -u                      Check or call = v sum_h w\(h\) z\(h\)) Tj ET
+.92 .96 .94 rg 49 340.20 497 21 re f
+.03 .34 .28 rg BT /C 9.3 Tf 57 347.20 Td (Bet or raise = sum_h w\(h\) [ f\(h\) v + \(1 - f\(h\)\) r z\(h\) ]) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 318.20 Td (A fold wins the opponent's existing contribution. A call matches the new stake. Keeping f and) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 301.60 Td (z together preserves the correlation between fold propensity and hand strength.) Tj ET
+.03 .34 .28 rg BT /B 12.6 Tf 49 271.60 Td (03   /   Example) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 248.60 Td (Let u = v = 4 and r = 8. Give two samples equal weight. We lose against the first, which) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 232.00 Td (folds 75 percent of the time, and beat the second, which always calls. Checking is worth) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 215.40 Td (zero. Betting is worth [0.75\(4\) + 0.25\(-8\) + 8] / 2 = 4.5 chips.) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 185.40 Td (Choose the best legal estimate and replan at the next decision. A check can still induce a) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 168.80 Td (real bet. The evaluation records the realized chip return, never the predicted maximum.) Tj ET
+.03 .34 .28 rg BT /B 8.5 Tf 49 34 Td (HOLD'EM EXTENSION     /     METHODS AND PRELIMINARY EVALUATION) Tj ET
+.09 .15 .19 rg BT /B 9 Tf 520 34 Td (3 / 4) Tj ET
+endstream
+endobj
+9 0 obj
+<</Type/Page/Parent 2 0 R/Resources<</Font<</A 11 0 R/B 12 0 R/C 13 0 R>>>>/Contents 10 0 R>>
+endobj
+10 0 obj
+<</Length 3983>>
+stream
+.03 .34 .28 rg BT /B 9 Tf 49 798 Td (REGRET & RAISE     /     WEEK 6 SUPPLEMENT                                      RESTRICTED HOLD'EM     /     04) Tj ET
+.09 .15 .19 rg BT /B 24 Tf 49 752 Td (What the response score measures) Tj ET
+.03 .34 .28 rg BT /A 10.3 Tf 49 729 Td (A profitable response reveals a weakness. A losing response can miss one.) Tj ET
+.03 .34 .28 rg BT /B 12.6 Tf 49 703 Td (01   /   A bound in expectation) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 680 Td (Let B_i be the optimal payoff against the target in seat i and L_i the expected return of) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 663.4 Td (this feasible response. The optimal payoff dominates every feasible payoff. The two) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 646.8 Td (equilibrium seat values cancel in a zero-sum game.) Tj ET
+.92 .96 .94 rg 49 609.8 497 21 re f
+.03 .34 .28 rg BT /C 9.3 Tf 57 616.8 Td (\(L_0 + L_1\) / 2  <=  \(B_0 + B_1\) / 2  =  exploitability) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 587.8 Td (This concerns the restricted betting game and the live stochastic target. A sampled estimate) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 571.20 Td (can overshoot. The response uses known policy probabilities and approximate continuations. It) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 554.60 Td (cannot certify equilibrium or determine full no-limit exploitability.) Tj ET
+.03 .34 .28 rg BT /B 12.6 Tf 49 524.60 Td (02   /   Duplicate deals and uncertainty) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 501.60 Td (Play both seats on each fresh deal. Average the two net returns to obtain D_i. Use the sample) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 485.00 Td (standard deviation of the N pair averages. The big blind is two chips, so one chip per hand) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 468.40 Td (equals 50 big blinds per 100 hands.) Tj ET
+.92 .96 .94 rg 49 431.40 497 21 re f
+.03 .34 .28 rg BT /C 9.3 Tf 57 438.40 Td (D_i = \(X_i0 + X_i1\) / 2       95% interval = 50 [mean\(D\) +/- 1.96 s_D / sqrt\(N\)]) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 409.40 Td (Pairing accounts for dependence within a deal. The normal interval reflects evaluation noise) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 392.80 Td (for this fixed policy and responder. It excludes training-seed variation and the gap to the) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 376.20 Td (optimal response.) Tj ET
+.03 .34 .28 rg BT /B 12.6 Tf 49 346.20 Td (03   /   Pilot study in an independent JavaScript implementation) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 323.20 Td (The pilot used 2,048 duplicate deals per target, 24 particles and 12 equity rollouts. The) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 306.60 Td (neural model used two 32-unit layers, 10 iterations and 250 traversals per seat per) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 290.00 Td (iteration. It received 41,424 advantage and 55,232 strategy samples.) Tj ET
+.92 .96 .94 rg 49 253.00 497 21 re f
+.03 .34 .28 rg BT /C 9.3 Tf 57 260.00 Td (Target                 LBR bb/100          Approx. 95% interval      Mean ESS) Tj ET
+.92 .96 .94 rg 49 224.00 497 21 re f
+.03 .34 .28 rg BT /C 9.3 Tf 57 231.00 Td (Archived DCFR             -0.88               [-8.43,  6.67]           16.40) Tj ET
+.92 .96 .94 rg 49 195.00 497 21 re f
+.03 .34 .28 rg BT /C 9.3 Tf 57 202.00 Td (Small neural model       +39.16               [31.10, 47.22]           19.37) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 173.00 Td (The responder earned a positive return against the small model. The DCFR interval includes) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 156.40 Td (zero. Neither run required a prior fallback. These pilot results do not validate the Python) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 139.80 Td (implementation. Repeat across training seeds and search budgets before drawing a general) Tj ET
+.09 .15 .19 rg BT /A 10.6 Tf 49 123.20 Td (comparison.) Tj ET
+.03 .34 .28 rg BT /B 8.5 Tf 49 34 Td (HOLD'EM EXTENSION     /     METHODS AND PRELIMINARY EVALUATION) Tj ET
+.09 .15 .19 rg BT /B 9 Tf 520 34 Td (4 / 4) Tj ET
+endstream
+endobj
+11 0 obj
+<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>
+endobj
+12 0 obj
+<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold>>
+endobj
+13 0 obj
+<</Type/Font/Subtype/Type1/BaseFont/Courier>>
+endobj
+xref
+0 14
+0000000000 65535 f 
+0000000009 00000 n 
+0000000054 00000 n 
+0000000151 00000 n 
+0000000259 00000 n 
+0000003891 00000 n 
+0000003999 00000 n 
+0000007731 00000 n 
+0000007839 00000 n 
+0000011682 00000 n 
+0000011791 00000 n 
+0000015824 00000 n 
+0000015888 00000 n 
+0000015957 00000 n 
+trailer
+<</Size 14/Root 1 0 R>>
+startxref
+16019
+%%EOF

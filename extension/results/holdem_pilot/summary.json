@@ -1,0 +1,58 @@
+{
+  "experiment": "Independent JavaScript pilot",
+  "revision": "abc11bf498ab35e7d6bd0b1272805a5ef52e1a08",
+  "pairs": 2048,
+  "hands_per_target": 4096,
+  "particles": 24,
+  "rollouts": 12,
+  "train_seed": 42,
+  "evaluation_seed": 91,
+  "neural": {
+    "layers": [
+      32,
+      32
+    ],
+    "iterations": 10,
+    "traversals_per_seat_per_iteration": 250
+  },
+  "bb_per_100": {
+    "dcfr": {
+      "mean": -0.87890625,
+      "se": 3.8522438497027482,
+      "ci95": [
+        -8.429304195417387,
+        6.671491695417386
+      ]
+    },
+    "neural": {
+      "mean": 39.16015625,
+      "se": 4.109843233955325,
+      "ci95": [
+        31.10486351144756,
+        47.21544898855244
+      ]
+    },
+    "difference": {
+      "mean": 40.0390625,
+      "se": 5.511287451609226,
+      "ci95": [
+        29.236939094845916,
+        50.841185905154084
+      ]
+    }
+  },
+  "diagnostics": [
+    {
+      "target": "dcfr",
+      "decisions": 14194,
+      "mean_ess": 16.395947397358814,
+      "prior_fallbacks": 0
+    },
+    {
+      "target": "neural",
+      "decisions": 10547,
+      "mean_ess": 19.374147669004337,
+      "prior_fallbacks": 0
+    }
+  ]
+}
