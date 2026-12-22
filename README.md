@@ -2,7 +2,7 @@
 
 **Self-play poker AI, from exact tabular equilibria to neural regret minimization.**
 
-An undergraduate research and engineering project exploring how agents learn mixed strategies in two-player, zero-sum imperfect-information games. Regret & Raise implements Counterfactual Regret Minimization (CFR), its modern variants, and Deep CFR on Kuhn Poker and Leduc Hold'em, with exact best-response evaluation and a variance-reduced tournament, then extends tabular CFR to **restricted heads-up Texas Hold’em** with a full 52-card deck and equity buckets.
+An undergraduate research and engineering project exploring how agents learn mixed strategies in two-player, zero-sum imperfect-information games. Regret & Raise implements Counterfactual Regret Minimization (CFR), its modern variants, and Deep CFR on Kuhn Poker and Leduc Hold'em, with exact best-response evaluation and a variance-reduced tournament, then studies **restricted heads-up Texas Hold’em** with a 52-card deck. The final extension trains a neural policy on equity buckets and tests how much a responder can earn by retaining its real cards and updating its estimate of the opponent’s hand.
 
 Developed by **Dhulipalla Naga Anirudh** and **Shourya Jhawar**, second-year undergraduate students at **Plaksha University**.
 
@@ -16,15 +16,27 @@ Developed by **Dhulipalla Naga Anirudh** and **Shourya Jhawar**, second-year und
 | Week 4 tournament | All three neural policies beat all four rule-based opponents; 19 sampled matchups, 760,000 hands |
 | Restricted Hold’em | DCFR +92.35 bb/100 vs Random and +3.27 vs TAG across 48,000 held-out deal pairs; live-card validation on 6,000 pairs per opponent |
 | Evaluation | 18/19 exact matchup values fall within the sampled 95% CIs; median duplicate-deal variance reduction of 60% |
+| Week 6 · Hold’em pilot | The same local responder earned +39.16 bb/100 against a small neural policy and −0.88 bb/100 against archived DCFR across 2,048 duplicate pairs per target. Independent JavaScript run. |
 
 These are the recorded experiments in this repository, not claims of performance on full-scale Texas Hold'em.
 
+## Project roadmap
+
+| Week | Milestone | Status |
+|---|---|---|
+| 1 | Kuhn Poker, vanilla CFR, exact best response and analytic equilibrium checks | Complete |
+| 2 | Leduc Hold'em; CFR+, Linear CFR, DCFR and external-sampling MCCFR | Complete |
+| 3 | Deep CFR, advantage and strategy networks, reservoirs and ablations | Complete |
+| 4 | Exact and duplicate-deal evaluation against baseline agents | Complete |
+| 5 | Restricted 52-card Hold’em: equity buckets, vector CFR, held-out evaluation, playable Python agent | Complete |
+| 6 | Deep CFR on equity buckets and a local best response using real cards | JavaScript pilot complete · Python verification pending |
+
+**Results by week**  ·  [1. Kuhn](#week-1)  ·  [2. Leduc](#week-2)  ·  [3. Deep CFR](#week-3)  ·  [4. Tournament](#week-4)  ·  [5. Hold’em](#week-5)  ·  [6. Card-aware response](#week-6)
+
 ## Research document
 
-- [Regret & Raise — extended research monograph (PDF)](docs/Regret_and_Raise_Extended.pdf)
-- [Complete LaTeX project with figures](docs/Regret_and_Raise_Extended_LaTeX.zip)
-
-The monograph consolidates Weeks 1–4 and the restricted Texas Hold’em extension, including the mathematical framework, solver updates, experimental results, diagnostic limitations, and reproduction instructions.
+- [Updated research monograph (PDF)](docs/Regret_and_Raise_Extended.pdf) · The original 40 pages cover Weeks 1–5. Pages 41–44 cover neural Hold’em, local response and the pilot results.
+- [Editable LaTeX project and figures](docs/Regret_and_Raise_Extended_LaTeX.zip) · Compile with XeLaTeX. This edition integrates Week 6 before the limitations section and adds the paired comparison chart, so pagination differs from the PDF.
 
 ## Interactive offline demo
 
@@ -45,7 +57,7 @@ Open http://localhost:8000 after starting the server.
 | [Week 4 Leduc arena](offline-demo/arena.html) | Run seeded duplicate-deal tournaments and review archived exact values and confidence intervals. |
 | [Restricted Hold’em arena](offline-demo/holdem-arena.html) | Compare browser benchmark policies and the Week 5 research archive, including CFR, CFR+ and DCFR on 48,000 held-out pairs. |
 
-The browser benchmark policies are distinct from the Week 5 research archive. The archive includes the same recorded tournament JSON as the Python experiments and integrates over policy actions for the held-out deals. Its response scores are feasible-response diagnostics, not certified exploitability. The older [Leduc-only browser demo](demo/index.html) and its JavaScript cross-check remain available in `demo/`.
+The browser benchmark policies are distinct from the Week 5 research archive. The archive includes the same recorded tournament JSON as the Python experiments and integrates over policy actions for the held-out deals. Its response scores are feasible-response diagnostics, not certified exploitability.
 
 ## Quick start
 
@@ -72,15 +84,24 @@ python src/verify_holdem.py          # verify the archived Hold’em results (Nu
 
 The repository includes the three trained Week 3 flat-policy files, so the standard Week 4 tournament can run without retraining Deep CFR. The optional OpenSpiel cross-check activates if `open_spiel` is installed.
 
-## Project roadmap
+## How the system works
 
-| Week | Milestone | Status |
-|---|---|---|
-| 1 | Kuhn Poker, vanilla CFR, exact best response and analytic equilibrium checks | Complete |
-| 2 | Leduc Hold'em; CFR+, Linear CFR, DCFR and external-sampling MCCFR | Complete |
-| 3 | Deep CFR, advantage and strategy networks, reservoirs and ablations | Complete |
-| 4 | Exact and duplicate-deal evaluation against baseline agents | Complete |
-| 5 / extension | Restricted 52-card Hold’em: equity buckets, vector CFR, held-out evaluation, playable Python agent | Complete |
+1. **Game model:** Kuhn (3 cards, 12 information sets) and Leduc (6 cards, 288 rank-abstracted information sets) expose a common state interface. An information set groups all histories indistinguishable to the current player.
+2. **Tabular CFR:** propagate utility and reach probabilities through the compiled tree, accumulate counterfactual regrets, and choose actions via regret matching. Return reach-weighted average strategies rather than the last iterate.
+3. **External sampling:** sample chance and opponent actions while exploring all legal traverser actions, replacing full-tree sweeps with sampled regret estimates.
+4. **Deep CFR:** train one advantage network per player on iteration-weighted sampled regrets and a final strategy network on sampled action distributions. Reservoir buffers retain a representative sample stream; legal-action masks prevent invalid decisions.
+5. **Evaluation:** compute exact best responses constrained to information sets, not hidden cards. In the two-player zero-sum games, exploitability is half the sum of both best-response payoffs:
+
+   $$\\epsilon(\\sigma)=\\tfrac12\\left[u_0(BR_0,\\sigma_1)+u_1(\\sigma_0,BR_1)\\right].$$
+
+   Lower is better; zero corresponds to a Nash equilibrium. Head-to-head results instead measure performance against specific fixed policies.
+
+```
+Game states → compiled tree / sampled traversals → regret updates
+                                              → advantage & strategy networks
+                                              → saved policy
+                                              → exact evaluation + duplicate-deal arena
+```
 
 ## Reproduce the experiments
 
@@ -133,55 +154,7 @@ python src/run_week3.py plot
 
 Actual runtime and neural results can vary with hardware and dependency versions. The requirements list intentionally does not pin undocumented versions.
 
-## Week 4 results — duplicate-deal tournament
-
-The tournament evaluates whether neural policies that are still exploitable can nevertheless beat fixed opponents. Each Deep CFR seed plays four rule-based baselines and a near-equilibrium CFR+ policy. CFR+ also plays the four baselines. Exact seat-averaged values cover every pairing of the eight agents.
-
-### Match protocol
-
-For each of 20,000 sampled deals, the two agents play once in each seat using the same three cards. Let $X_k$ and $Y_k$ denote the hero's payoff in the two games. The pair score is $D_k=(X_k+Y_k)/2$. Report the mean of the 20,000 pair scores, with a normal-approximation 95% confidence interval using their sample standard deviation: $\\bar D \\pm 1.96s_D/\\sqrt{20000}$.
-
-This accounts for the within-deal dependence instead of treating the 40,000 hands as independent. Negative covariance between the paired outcomes can reduce variance; the reduction is measured, not assumed.
-
-### Recorded results
-
-| Hero | Exploitability | vs Random | vs Always-Call | vs Always-Raise | vs TAG | vs CFR+ |
-|---|---|---|---|---|---|---|
-| Deep CFR (seed 0) | 0.203 | +0.793 ± 0.035 | +0.700 ± 0.020 | +0.484 ± 0.050 | +0.097 ± 0.025 | -0.053 ± 0.022 |
-| Deep CFR (seed 1) | 0.18 | +0.783 ± 0.034 | +0.622 ± 0.020 | +0.715 ± 0.049 | +0.111 ± 0.024 | -0.035 ± 0.022 |
-| Deep CFR (seed 2) | 0.147 | +0.763 ± 0.034 | +0.713 ± 0.019 | +0.500 ± 0.050 | +0.120 ± 0.024 | -0.051 ± 0.022 |
-| CFR+ | 3.24e-05 | +0.702 ± 0.035 | +0.641 ± 0.020 | +0.313 ± 0.051 | +0.123 ± 0.022 | n/a |
-
-Values are **chips per hand** (ante = 1 chip); each matchup cell reports the sampled mean ± 95% CI half-width. Exploitability is computed exactly for the two-seat policy profile. CFR+ is evaluated at 3,000 iterations in Week 4, not the 20,000-iteration checkpoint in Week 2.
-
-![Duplicate-deal tournament and exact matchup matrix](results/week4_tournament.png)
-
-- **Practical strength:** every neural seed beats Random, Always-Call, Always-Raise and TAG; all 12 observed confidence intervals exclude zero.
-- **Equilibrium strength:** all neural seeds lose to near-equilibrium CFR+. Exact losses are 0.045–0.052 chips/hand, smaller than their 0.147–0.203 exploitability because CFR+ is not a best response to each neural policy.
-- **Exploitation vs. robustness:** against Always-Raise, Deep CFR seed 1 earns +0.725 chips/hand in exact evaluation, versus +0.335 for CFR+. Stronger exploitation of a fixed weak opponent does not imply lower exploitability.
-- **Statistical check:** exact values fall within 18/19 sampled 95% intervals (94.7%). This is consistent with the nominal coverage, not a formal proof of calibration.
-- **Variance reduction:** measured improvement spans 34–71% (median 60%) relative to the variance of two independent seat assignments.
-
-See the [raw tournament record](results/week4/tournament.json) and [summary table](results/week4_summary.md). In the archived heatmap, labels `DCFR s0`–`DCFR s2` refer to **Deep CFR**, not Discounted CFR; regenerating the figure with the updated runner corrects those labels.
-
-## How the system works
-
-1. **Game model:** Kuhn (3 cards, 12 information sets) and Leduc (6 cards, 288 rank-abstracted information sets) expose a common state interface. An information set groups all histories indistinguishable to the current player.
-2. **Tabular CFR:** propagate utility and reach probabilities through the compiled tree, accumulate counterfactual regrets, and choose actions via regret matching. Return reach-weighted average strategies rather than the last iterate.
-3. **External sampling:** sample chance and opponent actions while exploring all legal traverser actions, replacing full-tree sweeps with sampled regret estimates.
-4. **Deep CFR:** train one advantage network per player on iteration-weighted sampled regrets and a final strategy network on sampled action distributions. Reservoir buffers retain a representative sample stream; legal-action masks prevent invalid decisions.
-5. **Evaluation:** compute exact best responses constrained to information sets, not hidden cards. In the two-player zero-sum games, exploitability is half the sum of both best-response payoffs:
-
-   $$\\epsilon(\\sigma)=\\tfrac12\\left[u_0(BR_0,\\sigma_1)+u_1(\\sigma_0,BR_1)\\right].$$
-
-   Lower is better; zero corresponds to a Nash equilibrium. Head-to-head results instead measure performance against specific fixed policies.
-
-```
-Game states → compiled tree / sampled traversals → regret updates
-                                              → advantage & strategy networks
-                                              → saved policy
-                                              → exact evaluation + duplicate-deal arena
-```
+<a id="week-1"></a>
 
 ## Week 1 results (Kuhn Poker, 100,000 iterations)
 
@@ -204,6 +177,8 @@ family of equilibria for Player 1, alpha in [0, 1/3]); the ratios and the value 
 The *average* strategy converges at roughly the theoretical T^(-1/2) rate, while the
 *last iterate* in this run keeps oscillating at about 0.2 chips/hand. This is why CFR returns the
 reach-weighted average strategy, not the final one.
+
+<a id="week-2"></a>
 
 ## Week 2 results (Leduc Hold'em)
 
@@ -245,6 +220,8 @@ traversals), providing a shared measure of game-tree work (not wall-clock time).
   but equally valid ordering).
 - Note: CFR+ here is not bit-identical to OpenSpiel's (5.07e-3 vs 4.96e-3 at 200 iterations)
   because of small differences in how the linear average is accumulated.
+
+<a id="week-3"></a>
 
 ## Week 3 results (Deep CFR on Leduc)
 
@@ -299,7 +276,42 @@ learning-rate decay) per iteration, buffers 400k per player (advantage) and 1M (
 
 Tree-node counts exclude neural optimization, strategy-network fitting, and evaluation work; they are not a comparison of total training time or compute. All ablations use a single seed.
 
-## Restricted Hold’em extension — full deck, capped betting
+<a id="week-4"></a>
+
+## Week 4 results — duplicate-deal tournament
+
+The tournament evaluates whether neural policies that are still exploitable can nevertheless beat fixed opponents. Each Deep CFR seed plays four rule-based baselines and a near-equilibrium CFR+ policy. CFR+ also plays the four baselines. Exact seat-averaged values cover every pairing of the eight agents.
+
+### Match protocol
+
+For each of 20,000 sampled deals, the two agents play once in each seat using the same three cards. Let $X_k$ and $Y_k$ denote the hero's payoff in the two games. The pair score is $D_k=(X_k+Y_k)/2$. Report the mean of the 20,000 pair scores, with a normal-approximation 95% confidence interval using their sample standard deviation: $\\bar D \\pm 1.96s_D/\\sqrt{20000}$.
+
+This accounts for the within-deal dependence instead of treating the 40,000 hands as independent. Negative covariance between the paired outcomes can reduce variance; the reduction is measured, not assumed.
+
+### Recorded results
+
+| Hero | Exploitability | vs Random | vs Always-Call | vs Always-Raise | vs TAG | vs CFR+ |
+|---|---|---|---|---|---|---|
+| Deep CFR (seed 0) | 0.203 | +0.793 ± 0.035 | +0.700 ± 0.020 | +0.484 ± 0.050 | +0.097 ± 0.025 | -0.053 ± 0.022 |
+| Deep CFR (seed 1) | 0.18 | +0.783 ± 0.034 | +0.622 ± 0.020 | +0.715 ± 0.049 | +0.111 ± 0.024 | -0.035 ± 0.022 |
+| Deep CFR (seed 2) | 0.147 | +0.763 ± 0.034 | +0.713 ± 0.019 | +0.500 ± 0.050 | +0.120 ± 0.024 | -0.051 ± 0.022 |
+| CFR+ | 3.24e-05 | +0.702 ± 0.035 | +0.641 ± 0.020 | +0.313 ± 0.051 | +0.123 ± 0.022 | n/a |
+
+Values are **chips per hand** (ante = 1 chip); each matchup cell reports the sampled mean ± 95% CI half-width. Exploitability is computed exactly for the two-seat policy profile. CFR+ is evaluated at 3,000 iterations in Week 4, not the 20,000-iteration checkpoint in Week 2.
+
+![Duplicate-deal tournament and exact matchup matrix](results/week4_tournament.png)
+
+- **Practical strength:** every neural seed beats Random, Always-Call, Always-Raise and TAG; all 12 observed confidence intervals exclude zero.
+- **Equilibrium strength:** all neural seeds lose to near-equilibrium CFR+. Exact losses are 0.045–0.052 chips/hand, smaller than their 0.147–0.203 exploitability because CFR+ is not a best response to each neural policy.
+- **Exploitation vs. robustness:** against Always-Raise, Deep CFR seed 1 earns +0.725 chips/hand in exact evaluation, versus +0.335 for CFR+. Stronger exploitation of a fixed weak opponent does not imply lower exploitability.
+- **Statistical check:** exact values fall within 18/19 sampled 95% intervals (94.7%). This is consistent with the nominal coverage, not a formal proof of calibration.
+- **Variance reduction:** measured improvement spans 34–71% (median 60%) relative to the variance of two independent seat assignments.
+
+See the [raw tournament record](results/week4/tournament.json) and [summary table](results/week4_summary.md). In the archived heatmap, labels `DCFR s0`–`DCFR s2` refer to **Deep CFR**, not Discounted CFR; regenerating the figure with the updated runner corrects those labels.
+
+<a id="week-5"></a>
+
+## Week 5 results — restricted Hold’em with a full deck and capped betting
 
 **Model.** Heads-up, 52 cards (two private cards each, five community cards), blinds 1/2 chips; SB acts first preflop, can fold, limp or raise to 4; after a limp BB checks or raises to 4. A raise can only be called or folded. BB acts first postflop, with a single fixed bet of 2/4/4 chips on flop/turn/river and no re-raises; no rake, stack-size decisions or all-in mechanics. Showdown is best five of seven. Terminal utility is net chips, zero sum.
 
@@ -380,11 +392,81 @@ agent = HoldemAgent.load(seed=0)
 print(agent.action_probs(hole=[51, 47], board=[], history=""))
 ```
 
-Card IDs are 0–51 (rank = ID // 4, deuce=0, ace=12; suit = ID % 4). Actions: 0 fold, 1 call/check, 2 raise/bet. Histories use f/c/r/k/b and slash-separated streets. See [the player API](src/holdem_agent.py). The [offline poker lab](offline-demo/index.html) supports restricted Hold’em archive policies; the separate original [demo/index.html](demo/index.html) is Leduc-only.
+Card IDs are 0–51 (rank = ID // 4, deuce=0, ace=12; suit = ID % 4). Actions: 0 fold, 1 call/check, 2 raise/bet. Histories use f/c/r/k/b and slash-separated streets. See [the player API](src/holdem_agent.py). The [offline poker lab](offline-demo/index.html) supports restricted Hold’em archive policies.
 
 ### Verification and research scope
 
 `src/verify_holdem.py` recomputes all saved pool matchup statistics, validates legal distributions, checks unique legal deals and showdown outcomes, and compares 1,200 deterministic card-engine executions with vectorized payoffs. The pytest suite has additional evaluator, abstraction and solver tests; optional Treys, OpenSpiel, Node.js and Playwright checks depend on installation. The archived 600-iteration training and 6,000-pair live games were not retrained/replayed for this documentation audit. A fixed redraw edge case and explicit final logging checkpoint improve future runs; original saved results remain unchanged.
+
+<a id="week-6"></a>
+
+## Week 6 results — neural Hold’em and a card-aware local best response
+
+How much does a target give up against an opponent who keeps its own hole cards and the public board? At every decision, the responder samples compatible hands, updates their probabilities using the target’s past actions and compares legal moves under a check-down assumption. The reported score uses realized returns. Neither the target’s private cards nor future board cards enter the decision.
+
+### Independent JavaScript pilot
+
+The pilot used two 32-unit hidden layers, 10 training iterations and 250 traversals per seat per iteration. The responder used 24 particles and 12 equity rollouts. Both policies faced the same deals. Each pair consisted of one hand in each seat.
+
+The local best response earned **40.04 more big blinds per 100 hands** against the small neural policy than against archived DCFR on the same 2,048 duplicate deals. The paired 95% interval for that difference was **+29.24 to +50.84 bb/100**.
+
+![Responder payoffs and paired difference with approximate 95% confidence intervals](results/holdem_pilot/response.svg)
+
+| Target | Responder bb/100 | Approx. 95% interval | Decisions | Mean effective sample size out of 24 |
+|---|---:|---:|---:|---:|
+| Archived DCFR | −0.88 | [−8.43, +6.67] | 14,194 | 16.40 |
+| Neural pilot | +39.16 | [+31.10, +47.22] | 10,547 | 19.37 |
+
+The responder profited against this neural policy. The interval against DCFR includes zero, so the experiment leaves its vulnerability unresolved. A local response can miss profitable deviations. These estimates cover a single training seed and one search budget in the restricted betting game.
+
+[View all three charts, raw data and reproduction instructions](results/holdem_pilot/README.md)
+
+### How the estimates changed
+
+![Running payoff for each target across duplicate deals](results/holdem_pilot/running.svg)
+
+The two policies stayed fixed throughout evaluation. Each checkpoint uses all pairs up to that point, starting at 128 pairs. The curves show how the estimates settle as evidence accumulates.
+
+### Opening play by hand strength
+
+![Raise probability by preflop equity bucket](results/holdem_pilot/opening.svg)
+
+In the weakest bucket, the neural policy raised 37.1% of the time while DCFR almost always folded. In the strongest bucket the neural policy raised 81.7% of the time while DCFR almost always raised. This comparison describes opening play alone. It cannot establish what caused the difference in total returns.
+
+### Reproduce the Week 6 results
+
+```bash
+node experiments/holdem_pilot.cjs
+python results/holdem_pilot/check_results.py
+```
+
+The first command reruns the independent pilot and checks each paired score against the archive. The second recomputes the estimates and intervals directly from the CSV.
+
+### Python implementation and smoke tests
+
+The Python trainer uses two 128-unit hidden layers. Its training and tests still need a local run. The figures above come from the smaller JavaScript pilot.
+
+```bash
+python -m pytest tests/test_holdem_extensions.py
+python src/holdem_deep.py --iterations 2 --traversals 8 --steps 5
+python src/holdem_lbr.py --name deep_0 --pairs 8 --particles 16
+python src/holdem_lbr.py --name dcfr --pairs 8 --particles 16
+```
+
+These are smoke tests. For a longer training run use `python src/holdem_deep.py --seed 1`.
+Load the resulting strategy with `HoldemAgent.load("deep_1", seed=0)`.
+The trainer reads only pool_train and the saved abstraction. It exports a NumPy strategy,
+PyTorch strategy weights and a JSON training trace under results/holdem. Reusing a training
+seed replaces that seed's outputs.
+
+For a comparison run both policies with the same evaluation seed, for example
+`python src/holdem_lbr.py --name deep_1 --pairs 1000 --particles 256 --rollouts 250 --seed 92`.
+Repeat with `--name dcfr`. Search cost grows with particles, past actions and rollouts.
+The JSON retains raw paired chip returns, the seat means, bb/100 interval, effective sample
+size and zero-likelihood fallback count. The responder samples compatible hidden hands,
+conditions on observed actions and estimates passive continuations. Only realized outcomes
+are scored. A positive response indicates a possible weakness subject to sampling error.
+A small or negative score cannot certify equilibrium. See the monograph for derivations.
 
 ## Repository structure
 
@@ -400,7 +482,10 @@ Card IDs are 0–51 (rank = ID // 4, deuce=0, ace=12; suit = ID % 4). Actions: 0
 | `src/holdem_cfr.py`, `src/holdem_game.py` | Vector CFR and independent card-level betting engine |
 | `src/holdem_agents.py`, `src/holdem_agent.py` | Baselines, playable policy and JSON export |
 | `src/run_holdem.py`, `src/verify_holdem.py` | Hold’em reproduction and archive verification |
-| `demo/` | Original standalone Leduc browser demo and JS cross-check |
+| `src/holdem_deep.py`, `src/holdem_lbr.py` | Week 6 neural training and card-aware response evaluation |
+| `experiments/holdem_pilot.cjs` | Independent pilot and per-deal verification |
+| `results/holdem_pilot/` | Weekly report, SVG charts, paired scores, opening frequencies and confidence intervals |
+| `docs/` | Updated PDF and editable LaTeX project |
 | `offline-demo/` | Complete offline poker lab, coaching and both tournament arenas |
 | `tests/` | Tests across all milestones |
 | `results/` | Archived numerical results, tables, plots and trained policies |
@@ -409,7 +494,7 @@ Card IDs are 0–51 (rank = ID // 4, deuce=0, ace=12; suit = ID % 4). Actions: 0
 
 The test suite checks known Kuhn equilibria, Leduc payouts and legal actions, agreement with OpenSpiel (optional), solver convergence, reservoir sampling, legal-action masking, and the agreement between sampled and exact seat-averaged matchup values.
 
-This is a research implementation for small benchmarks, not a production poker bot. The neural model does not match the tabular equilibrium on Leduc; the feature encoding and exact evaluator are tailored to these small games. The restricted Hold’em extension uses a full deck but capped fixed betting and imperfect-recall abstraction; neither its response proxies nor the fixed-opponent tournament establish Nash equilibrium. Full no-limit Hold’em, card-aware best responses, and neural Hold’em remain future work.
+This is a research implementation for small benchmarks, not a production poker bot. The neural model does not match the tabular equilibrium on Leduc; the feature encoding and exact evaluator are tailored to these small games. The restricted Hold’em extension uses a full deck but capped fixed betting and imperfect-recall abstraction; neither its response proxies nor the fixed-opponent tournament establish Nash equilibrium. Full no-limit Hold’em and globally optimal card-level responses remain open.
 
 ## Authors
 
