@@ -29,14 +29,16 @@ These are the recorded experiments in this repository, not claims of performance
 | 3 | Deep CFR, advantage and strategy networks, reservoirs and ablations | Complete |
 | 4 | Exact and duplicate-deal evaluation against baseline agents | Complete |
 | 5 | Restricted 52-card Hold’em: equity buckets, vector CFR, held-out evaluation, playable Python agent | Complete |
-| 6 | Deep CFR on equity buckets and a local best response using real cards | JavaScript pilot complete · Python verification pending |
+| 6 | [Deep CFR on equity buckets and a card-aware local best response](extension/README.md) | JavaScript pilot complete · Python verification pending |
 
 **Results by week**  ·  [1. Kuhn](#week-1)  ·  [2. Leduc](#week-2)  ·  [3. Deep CFR](#week-3)  ·  [4. Tournament](#week-4)  ·  [5. Hold’em](#week-5)  ·  [6. Card-aware response](#week-6)
 
-## Research document
+## Research documents
 
-- [Updated research monograph (PDF)](docs/Regret_and_Raise_Extended.pdf) · The original 40 pages cover Weeks 1–5. Pages 41–44 cover neural Hold’em, local response and the pilot results.
-- [Editable LaTeX project and figures](docs/Regret_and_Raise_Extended_LaTeX.zip) · Compile with XeLaTeX. This edition integrates Week 6 before the limitations section and adds the paired comparison chart, so pagination differs from the PDF.
+| Coverage | Read | Source |
+|---|---|---|
+| Weeks 1–5 · Poker fundamentals, solver comparisons, tournaments and restricted Hold’em | [Research monograph](docs/Regret_and_Raise_Extended.pdf) | [LaTeX project and figures](docs/Regret_and_Raise_Extended_LaTeX.zip) |
+| Week 6 · Neural Hold’em, Bayesian range updates and local best response | [Four-page supplement](extension/docs/Week_6.pdf) | [Standalone LaTeX chapter](extension/docs/Week_6.tex) |
 
 ## Interactive offline demo
 
@@ -358,7 +360,7 @@ The separately implemented rules engine plays actual deals and estimates visible
 
 The live-card estimates are consistent with the held-out pool results at the reported precision. This tests the policy execution pathway, not optimality against card-aware opponents.
 
-### Run the extension
+### Run Week 5
 
 ```bash
 python src/verify_holdem.py
@@ -367,7 +369,7 @@ python src/run_holdem.py plot
 python src/holdem_agent.py export
 ```
 
-The shipped pools and models allow verification without retraining. To regenerate the entire extension (overwrites the corresponding Hold’em archives; back them up first):
+The shipped pools and models allow verification without retraining. To regenerate the Week 5 experiments (overwrites the corresponding Hold’em archives; back them up first):
 
 ```bash
 python src/run_holdem.py pool train 24000
@@ -402,6 +404,10 @@ Card IDs are 0–51 (rank = ID // 4, deuce=0, ace=12; suit = ID % 4). Actions: 0
 
 ## Week 6 results — neural Hold’em and a card-aware local best response
 
+[Week 6 guide](extension/README.md) · [Mathematical supplement](extension/docs/Week_6.pdf) · [Pilot results](extension/results/holdem_pilot/README.md)
+
+The [trainer](extension/src/holdem_deep.py) and [response evaluator](extension/src/holdem_lbr.py) reuse the Week 5 engine in `src/` and archived data in `results/holdem/`. The [path helper](extension/src/week6_paths.py) locates both from the extension folder. Run all commands from the repository root.
+
 How much does a target give up against an opponent who keeps its own hole cards and the public board? At every decision, the responder samples compatible hands, updates their probabilities using the target’s past actions and compares legal moves under a check-down assumption. The reported score uses realized returns. Neither the target’s private cards nor future board cards enter the decision.
 
 ### Independent JavaScript pilot
@@ -410,7 +416,7 @@ The pilot used two 32-unit hidden layers, 10 training iterations and 250 travers
 
 The local best response earned **40.04 more big blinds per 100 hands** against the small neural policy than against archived DCFR on the same 2,048 duplicate deals. The paired 95% interval for that difference was **+29.24 to +50.84 bb/100**.
 
-![Responder payoffs and paired difference with approximate 95% confidence intervals](results/holdem_pilot/response.svg)
+![Responder payoffs and paired difference with approximate 95% confidence intervals](extension/results/holdem_pilot/response.svg)
 
 | Target | Responder bb/100 | Approx. 95% interval | Decisions | Mean effective sample size out of 24 |
 |---|---:|---:|---:|---:|
@@ -419,54 +425,52 @@ The local best response earned **40.04 more big blinds per 100 hands** against t
 
 The responder profited against this neural policy. The interval against DCFR includes zero, so the experiment leaves its vulnerability unresolved. A local response can miss profitable deviations. These estimates cover a single training seed and one search budget in the restricted betting game.
 
-[View all three charts, raw data and reproduction instructions](results/holdem_pilot/README.md)
+[View all three charts, raw data and reproduction instructions](extension/results/holdem_pilot/README.md)
 
 ### How the estimates changed
 
-![Running payoff for each target across duplicate deals](results/holdem_pilot/running.svg)
+![Running payoff for each target across duplicate deals](extension/results/holdem_pilot/running.svg)
 
 The two policies stayed fixed throughout evaluation. Each checkpoint uses all pairs up to that point, starting at 128 pairs. The curves show how the estimates settle as evidence accumulates.
 
 ### Opening play by hand strength
 
-![Raise probability by preflop equity bucket](results/holdem_pilot/opening.svg)
+![Raise probability by preflop equity bucket](extension/results/holdem_pilot/opening.svg)
 
 In the weakest bucket, the neural policy raised 37.1% of the time while DCFR almost always folded. In the strongest bucket the neural policy raised 81.7% of the time while DCFR almost always raised. This comparison describes opening play alone. It cannot establish what caused the difference in total returns.
 
 ### Reproduce the Week 6 results
 
 ```bash
-node experiments/holdem_pilot.cjs
-python results/holdem_pilot/check_results.py
+node extension/experiments/holdem_pilot.cjs
+python extension/results/holdem_pilot/check_results.py
 ```
 
-The first command reruns the independent pilot and checks each paired score against the archive. The second recomputes the estimates and intervals directly from the CSV.
+The [Node.js pilot](extension/experiments/holdem_pilot.cjs) requires Node 18+ and checks every paired score against the [archived returns](extension/results/holdem_pilot/paired_returns.csv). The [Python checker](extension/results/holdem_pilot/check_results.py) uses the standard library to recompute the means and confidence intervals without retraining.
+
+[Experiment settings and summary](extension/results/holdem_pilot/summary.json) · [Opening probabilities](extension/results/holdem_pilot/opening.csv) · [Saved neural policy](extension/results/holdem_pilot/pilot.npy)
 
 ### Python implementation and smoke tests
 
 The Python trainer uses two 128-unit hidden layers. Its training and tests still need a local run. The figures above come from the smaller JavaScript pilot.
 
 ```bash
-python -m pytest tests/test_holdem_extensions.py
-python src/holdem_deep.py --iterations 2 --traversals 8 --steps 5
-python src/holdem_lbr.py --name deep_0 --pairs 8 --particles 16
-python src/holdem_lbr.py --name dcfr --pairs 8 --particles 16
+python -m pytest extension/tests -q
+python extension/src/holdem_lbr.py --name pilot --pairs 8 --particles 16 --rollouts 12
+python extension/src/holdem_lbr.py --name dcfr --pairs 8 --particles 16 --rollouts 12
+python extension/src/holdem_deep.py --iterations 2 --traversals 8 --steps 5 --seed 0
+python extension/src/holdem_lbr.py --name deep_0 --pairs 8 --particles 16 --rollouts 12
 ```
 
-These are smoke tests. For a longer training run use `python src/holdem_deep.py --seed 1`.
-Load the resulting strategy with `HoldemAgent.load("deep_1", seed=0)`.
-The trainer reads only pool_train and the saved abstraction. It exports a NumPy strategy,
-PyTorch strategy weights and a JSON training trace under results/holdem. Reusing a training
-seed replaces that seed's outputs.
+The first two evaluations use existing policies. The trainer then creates a small Python policy named `deep_0`. These runs check execution. For a longer comparison, train with the default budget and evaluate both targets using the same deal seed and search settings.
 
-For a comparison run both policies with the same evaluation seed, for example
-`python src/holdem_lbr.py --name deep_1 --pairs 1000 --particles 256 --rollouts 250 --seed 92`.
-Repeat with `--name dcfr`. Search cost grows with particles, past actions and rollouts.
-The JSON retains raw paired chip returns, the seat means, bb/100 interval, effective sample
-size and zero-likelihood fallback count. The responder samples compatible hidden hands,
-conditions on observed actions and estimates passive continuations. Only realized outcomes
-are scored. A positive response indicates a possible weakness subject to sampling error.
-A small or negative score cannot certify equilibrium. See the monograph for derivations.
+```bash
+python extension/src/holdem_deep.py --seed 1
+python extension/src/holdem_lbr.py --name deep_1 --pairs 1000 --particles 256 --rollouts 250 --seed 92
+python extension/src/holdem_lbr.py --name dcfr --pairs 1000 --particles 256 --rollouts 250 --seed 92
+```
+
+The trainer saves a NumPy policy, PyTorch weights and a JSON training trace to `extension/results/runs/`. Evaluation writes paired chip returns, seat means, confidence intervals, effective sample size and fallback counts there. Reusing an output name replaces that run. The archived Week 5 tables and Week 6 pilot remain separate.
 
 ## Repository structure
 
@@ -482,12 +486,15 @@ A small or negative score cannot certify equilibrium. See the monograph for deri
 | `src/holdem_cfr.py`, `src/holdem_game.py` | Vector CFR and independent card-level betting engine |
 | `src/holdem_agents.py`, `src/holdem_agent.py` | Baselines, playable policy and JSON export |
 | `src/run_holdem.py`, `src/verify_holdem.py` | Hold’em reproduction and archive verification |
-| `src/holdem_deep.py`, `src/holdem_lbr.py` | Week 6 neural training and card-aware response evaluation |
-| `experiments/holdem_pilot.cjs` | Independent pilot and per-deal verification |
-| `results/holdem_pilot/` | Weekly report, SVG charts, paired scores, opening frequencies and confidence intervals |
-| `docs/` | Updated PDF and editable LaTeX project |
+| [`extension/README.md`](extension/README.md) | Week 6 setup and results |
+| [`extension/src/`](extension/src/) | Deep CFR training, policy loading and local response |
+| [`extension/experiments/`](extension/experiments/) | Independent JavaScript pilot |
+| [`extension/results/holdem_pilot/`](extension/results/holdem_pilot/) | Three charts, model, raw data and verification script |
+| [`extension/tests/`](extension/tests/test_holdem_extensions.py) | Week 6 tests |
+| [`extension/docs/`](extension/docs/) | Week 6 PDF and LaTeX supplement |
+| `docs/` | Weeks 1–5 monograph and LaTeX project |
 | `offline-demo/` | Complete offline poker lab, coaching and both tournament arenas |
-| `tests/` | Tests across all milestones |
+| `tests/` | Tests for Weeks 1–5 |
 | `results/` | Archived numerical results, tables, plots and trained policies |
 
 ## Validation and limitations
