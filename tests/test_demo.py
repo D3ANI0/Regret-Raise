@@ -1,4 +1,5 @@
 """Tests for the playable demo: the JavaScript rules engine and the real page."""
+import os
 import json
 import random
 import shutil
@@ -10,7 +11,7 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-DEMO = ROOT / "demo"
+DEMO = ROOT / "offline-demo" / "leduc-coach.html"
 sys.path.insert(0, str(ROOT / "src"))
 
 from arena import exact_match_value                      # noqa: E402
@@ -39,7 +40,8 @@ def world():
 def test_js_engine_matches_python_exact_values(world):
     """The JS port of the rules + the embedded policies reproduce Python's exact matchup values."""
     _, tree, agents = world
-    out = json.loads(subprocess.check_output(["node", str(DEMO / "check_engine.js")], text=True))
+    helper = Path(__file__).with_name("check_engine.cjs")
+    out = json.loads(subprocess.check_output(["node", str(helper), str(DEMO)], text=True))
     assert out["_missing"] == 0                           # every reachable infoset has a policy entry
     checked = 0
     for name, value in out.items():
@@ -48,7 +50,7 @@ def test_js_engine_matches_python_exact_values(world):
         a, b = name.split(" vs ")
         assert value == pytest.approx(exact_match_value(tree, agents[a], agents[b]), abs=1e-3), name
         checked += 1
-    assert checked >= 5
+    assert checked == len(agents) * (len(agents) - 1) // 2
 
 
 def _python_payoff(game, rec):
@@ -88,11 +90,12 @@ def test_page_plays_hands_that_agree_with_the_python_engine(world):
 
     try:
         with sync_api.sync_playwright() as p:
-            browser = p.chromium.launch()
+            executable = os.getenv("CHROMIUM_EXECUTABLE")
+            browser = p.chromium.launch(executable_path=executable)
             page = browser.new_page()
             page.add_init_script(fast)
             page.on("pageerror", lambda e: errors.append(str(e)))
-            page.goto((DEMO / "index.html").as_uri())
+            page.goto(DEMO.as_uri())
             rng = random.Random(11)
             for opp in ("CFR+", "DeepCFR", "TAG"):
                 page.select_option("#opp", opp)

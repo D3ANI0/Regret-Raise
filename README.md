@@ -29,7 +29,7 @@ These are the recorded experiments in this repository, not claims of performance
 | 3 | Deep CFR, advantage and strategy networks, reservoirs and ablations | Complete |
 | 4 | Exact and duplicate-deal evaluation against baseline agents | Complete |
 | 5 | Restricted 52-card Hold’em: equity buckets, vector CFR, held-out evaluation, playable Python agent | Complete |
-| 6 | [Deep CFR on equity buckets and a card-aware local best response](extension/README.md) | JavaScript pilot complete · Python verification pending |
+| 6 | [Deep CFR on equity buckets and a card-aware local best response](extension/README.md) | JavaScript pilot complete · Python verification complete |
 
 **Results by week**  ·  [1. Kuhn](#week-1)  ·  [2. Leduc](#week-2)  ·  [3. Deep CFR](#week-3)  ·  [4. Tournament](#week-4)  ·  [5. Hold’em](#week-5)  ·  [6. Card-aware response](#week-6)
 
@@ -450,9 +450,22 @@ The [Node.js pilot](extension/experiments/holdem_pilot.cjs) requires Node 18+ an
 
 [Experiment settings and summary](extension/results/holdem_pilot/summary.json) · [Opening probabilities](extension/results/holdem_pilot/opening.csv) · [Saved neural policy](extension/results/holdem_pilot/pilot.npy)
 
+### Python verification
+
+The Week 6 extension passed all six Python tests. The default 30-iteration run used seed 1. The Python evaluator played 4,096 hands per target. The earlier figures show the independent JavaScript pilot.
+
+| Target | Responder bb/100 | Approx. 95% interval |
+|---|---:|---:|
+| Python Deep CFR | +14.25 | [+5.79, +22.70] |
+| Week 5 DCFR | -7.57 | [-15.36, +0.23] |
+| JavaScript pilot policy | +34.84 | [+26.74, +42.94] |
+| Paired difference (Python Deep CFR minus DCFR) | +21.81 | [+10.50, +33.13] |
+
+[Verification details, saved policy and reproducible checks](extension/results/python_verification/README.md)
+
 ### Python implementation and smoke tests
 
-The Python trainer uses two 128-unit hidden layers. Its training and tests still need a local run. The figures above come from the smaller JavaScript pilot.
+The Python trainer uses two 128-unit hidden layers. The figures above come from the smaller JavaScript pilot.
 
 ```bash
 python -m pytest extension/tests -q

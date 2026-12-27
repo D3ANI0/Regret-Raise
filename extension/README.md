@@ -15,7 +15,7 @@ The responder earned **40.04 more bb/100** against the small neural model than a
 | Archived DCFR | −0.88 | [−8.43, +6.67] | 16.40 |
 | Neural pilot | +39.16 | [+31.10, +47.22] | 19.37 |
 
-The DCFR interval includes zero. This response cannot certify equilibrium. The pilot uses a separate JavaScript implementation with two 32-unit hidden layers. The Python trainer uses 128-unit layers and has not yet been verified locally.
+The DCFR interval includes zero. This response cannot certify equilibrium. The pilot uses a separate JavaScript implementation with two 32-unit hidden layers. The Python trainer uses 128-unit layers and passed the Python checks.
 
 ### Evaluation over 4,096 hands per policy
 
@@ -41,6 +41,19 @@ node extension/experiments/holdem_pilot.cjs
 ```
 
 The CSV check uses the standard library. The Node 18+ program retrains the pilot, replays both targets and compares each pair with the archived CSV. The saved [pilot policy](results/holdem_pilot/pilot.npy) contains 160 nodes × 10 buckets × 3 action probabilities.
+
+### Python verification
+
+The Week 6 extension passed all six Python tests. The default 30-iteration run used seed 1. The Python evaluator played 4,096 hands per target. The earlier figures show the independent JavaScript pilot.
+
+| Target | Responder bb/100 | Approx. 95% interval |
+|---|---:|---:|
+| Python Deep CFR | +14.25 | [+5.79, +22.70] |
+| Week 5 DCFR | -7.57 | [-15.36, +0.23] |
+| JavaScript pilot policy | +34.84 | [+26.74, +42.94] |
+| Paired difference (Python Deep CFR minus DCFR) | +21.81 | [+10.50, +33.13] |
+
+[Verification details, saved policy and reproducible checks](results/python_verification/README.md)
 
 ### Test and run the Python implementation
 
