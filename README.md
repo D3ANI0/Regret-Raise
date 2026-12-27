@@ -29,7 +29,7 @@ These are the recorded experiments in this repository, not claims of performance
 | 3 | Deep CFR, advantage and strategy networks, reservoirs and ablations | Complete |
 | 4 | Exact and duplicate-deal evaluation against baseline agents | Complete |
 | 5 | Restricted 52-card Hold’em: equity buckets, vector CFR, held-out evaluation, playable Python agent | Complete |
-| 6 | [Deep CFR on equity buckets and a card-aware local best response](extension/README.md) | JavaScript pilot complete · Python verification complete |
+| 6 | Deep CFR on equity buckets and a card-aware local best response | Complete |
 
 **Results by week**  ·  [1. Kuhn](#week-1)  ·  [2. Leduc](#week-2)  ·  [3. Deep CFR](#week-3)  ·  [4. Tournament](#week-4)  ·  [5. Hold’em](#week-5)  ·  [6. Card-aware response](#week-6)
 
